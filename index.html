@@ -159,7 +159,9 @@ function step(e,s0,g){
   if(b>=e.hi){s.L=e.kind=='db'?(DB.find(x=>x>L)||L):R(L+e.d);s.r=e.re;return[s,'Haut de la fourchette atteint : tu montes la charge.']}
   const k=rpe<=6?2:1;s.r=Math.min(e.hi,b+k);
   return[s,k==2?'Facile : +2 reps.':'Bien : +1 rep.']}
-function replay(e,ses){let s=init(e);const h=[];for(const x of ses){const g=x.ex[e.id];if(!g)continue;if(x.light){h.push({x,g,why:'Semaine légère : ne compte pas.'});continue}const p=presc(e,s),[n,why]=step(e,s,g);h.push({x,g,p,why});s=n}return{s,h}}
+function at(e,k){let s=init(e);if(e.t=='poly'){s.w=k;return s}for(let i=0;i<k;i++){const p=presc(e,s);s=step(e,s,{load:p.load,sets:Array(p.sets).fill(p.reps),rpe:8})[0]}return s}
+function fromAdj(e,a){const s=init(e);if(e.t=='poly'){s.w=Math.min(11,Math.max(0,a.w||0));s.off=R((a.load??e.rows[s.w][0])-e.rows[s.w][0])}else{s.L=a.load??e.L;s.r=a.r||e.r}return s}
+function replay(e,ses,adj,until=Infinity){let s=init(e),a=adj?.[e.id];if(a&&a.at>=until)a=null;const h=[];const use=t=>{if(a&&t>a.at){s=fromAdj(e,a);a=null}};for(const x of ses){use(x.at);const g=x.ex[e.id];if(!g)continue;if(x.light){h.push({x,g,why:'Semaine légère : ne compte pas.'});continue}const p=presc(e,s),[n,why]=step(e,s,g);h.push({x,g,p,why});s=n}use(Infinity);return{s,h}}
 /*END*/
 const $=q=>document.querySelector(q),esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem('c3.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('c3.'+k,JSON.stringify(v));return true}catch{return false}}};
@@ -172,13 +174,15 @@ const dfr=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toL
 function clean(x){
   if(!x||typeof x!='object'||!/^[\w-]{1,40}$/.test(x.id))return null;
   const o={id:x.id,mod:+x.mod||0};if(x.del){o.del=true;return o}
+  if(x.id=='adj'){o.adj={};for(const e of EX){const a=x.adj?.[e.id];if(a)o.adj[e.id]={w:Math.round(num(a.w)||0),load:num(a.load),r:Math.round(num(a.r)||0),at:+a.at||0}}return o}
   if(!DAYS[x.day]||!/^\d{4}-\d\d-\d\d$/.test(x.date))return null;
   Object.assign(o,{day:x.day,date:x.date,at:+x.at||0,light:!!x.light,form:['bien','fatigue','ko'].includes(x.form)?x.form:'',ex:{}});
   for(const e of EX){const g=x.ex?.[e.id];if(!g)continue;const sets=(Array.isArray(g.sets)?g.sets:[]).slice(0,8).map(v=>num(v)||0);if(sets.some(v=>v))o.ex[e.id]={load:g.load==null?null:num(g.load),sets,rpe:num(g.rpe)||null}}
   return o}
 let all=new Map(),remote=null,saveState='';
 for(const x of ls.get('sessions',[])){const c=clean(x);if(c)all.set(c.id,c)}
-const sessions=()=>[...all.values()].filter(x=>!x.del).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.at-b.at);
+const sessions=()=>[...all.values()].filter(x=>!x.del&&!x.adj).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.at-b.at);
+const adjs=()=>all.get('adj')?.adj||{};
 const keep=()=>ls.set('sessions',[...all.values()]);
 let queue=Promise.resolve();
 function push(x){if(!remote)return;queue=queue.then(()=>remote.doc(x.id).set(x)).then(()=>{saveState=''},()=>{saveState='La synchro n’a pas marché. Tes données restent sur cet appareil.'})}
@@ -210,7 +214,7 @@ function drawBar(){
 function head(){
   document.documentElement.dataset.day=day;
   $('#days').innerHTML=order.map(d=>`<button data-day="${d}" aria-pressed="${d==day}">${DAYS[d]}</button>`).join('');
-  $('#ttl').textContent=tab=='seance'?DAYS[day]:tab=='exos'?'Mes exos':'Historique';
+  $('#ttl').textContent=tab=='seance'?DAYS[day]:tab=='exos'?'Mes exos':tab=='pos'?'Où j’en suis':'Historique';
   const L=EX.filter(e=>e.day==day),k=L.filter(e=>did(draft.ex[e.id])).length;
   $('#sub').textContent=tab!='seance'?`${sessions().length} séance${sessions().length>1?'s':''} enregistrée${sessions().length>1?'s':''}`:edit?`Tu modifies la séance du ${dfr(edit.date)}`:`${k} exo${k>1?'s':''} sur ${L.length}${light?' · semaine légère':''}`;
   $('#days').hidden=tab!='seance'||!!edit;$('#bar').style.display=tab=='seance'?'':'none';
@@ -232,10 +236,10 @@ function alertHtml(){
   return why?`<div class="warn"><b>${why}</b> Prends 2-3 jours de repos. Si ça ne suffit pas, fais une semaine légère.<br><button data-light="1">Lancer une semaine légère</button></div>`:''}
 let ST={};
 function seance(){
-  if(after){const d=after;$('#main').innerHTML=`<div class="card"><h2>Séance enregistrée</h2><p class="mut">Ton prochain ${DAYS[d]} :</p>${EX.filter(e=>e.day==d).map(e=>`<div class="log"><b>${e.name}</b><br>${goal(e,presc(e,replay(e,sessions()).s))}</div>`).join('')}<button class="main" data-go="1">Voir la suite : ${DAYS[nextDay()]}</button></div>`;return}
+  if(after){const d=after;$('#main').innerHTML=`<div class="card"><h2>Séance enregistrée</h2><p class="mut">Ton prochain ${DAYS[d]} :</p>${EX.filter(e=>e.day==d).map(e=>`<div class="log"><b>${e.name}</b><br>${goal(e,presc(e,replay(e,sessions(),adjs()).s))}</div>`).join('')}<button class="main" data-go="1">Voir la suite : ${DAYS[nextDay()]}</button></div>`;return}
   const L=EX.filter(e=>e.day==day),bf=before();ST={};
-  $('#main').innerHTML=alertHtml()+L.map(e=>{
-    const{s,h}=replay(e,bf),p=presc(e,s,isLight()),g=draft.ex[e.id]||{},l=h.at(-1);ST[e.id]={s,p};
+  $('#main').innerHTML=alertHtml()+(!edit&&!sessions().length&&!all.has('adj')?`<div class="card"><h3>Cycle déjà commencé ?</h3><p style="margin:6px 0">Indique où tu en es sur chaque exo, l’app repartira de là.</p><button class="main" data-pos="1">Indiquer où j’en suis</button></div>`:'')+L.map(e=>{
+    const{s,h}=replay(e,bf,adjs(),edit?edit.at:Infinity),p=presc(e,s,isLight()),g=draft.ex[e.id]||{},l=h.at(-1);ST[e.id]={s,p};
     return`<section class="card" data-ex="${e.id}"><h3>${e.name}</h3>
 <div class="goal"><span class="num">${goal(e,p)}</span><span class="mut">${e.t=='poly'?(isLight()?'':`S${s.w+1} · `)+`RPE visé ${fr(p.rpe)}`:p.rpe?'RPE 6 max':'RPE sous 9'}</span></div>
 <div class="pl">${e.kind=='bar'?plates(g.load??p.load):''}</div>
@@ -255,7 +259,7 @@ ${edit?`<label for="date">Date</label><input type="date" id="date" value="${draf
 ${edit?'<button id="cancel" style="width:100%;margin-top:8px">Annuler</button>':''}
 ${!light&&!edit?'<button data-light="1" style="width:100%;margin-top:8px">Ça ne va plus : semaine légère</button>':''}</section>`}
 function exos(){
-  const e=EX.find(x=>x.id==exo),{s,h}=replay(e,sessions()),p=presc(e,s);
+  const e=EX.find(x=>x.id==exo),{s,h}=replay(e,sessions(),adjs()),p=presc(e,s);
   $('#main').innerHTML=`<label for="pick">Exercice</label><select id="pick">${order.map(d=>`<optgroup label="${DAYS[d]}">${EX.filter(x=>x.day==d).map(x=>`<option value="${x.id}"${x.id==exo?' selected':''}>${x.name}</option>`).join('')}</optgroup>`).join('')}</select>
 <section class="card" style="margin-top:14px"><p class="mut sm">Prochaine séance</p><p class="num" style="font-size:34px;color:var(--txt)">${goal(e,p)}</p><p>Repos ${mmss(p.rest)}${p.rpe?`, RPE visé ${fr(p.rpe)}`:', RPE sous 9'}</p></section>
 <section class="card"><h3>${e.t=='poly'&&e.kind!='pdc'?'Charge (kg)':e.t=='poly'?'Lest (kg)':'Reps par série, en moyenne'}</h3>${h.length>1?'<svg id="chart" role="img" aria-label="Courbe de progression"></svg>':'<p class="mut" style="margin-top:8px">La courbe apparaît après deux séances.</p>'}</section>
@@ -267,8 +271,18 @@ let del=null;
 function histo(){
   const S=sessions().reverse();
   $('#main').innerHTML=(S.length?S.map(x=>`<section class="card"><h3>${DAYS[x.day]}</h3><p class="mut">${dfr(x.date)}${x.light?' · légère':''}${x.form?' · '+{bien:'Bien',fatigue:'Fatigué',ko:'KO'}[x.form]:''}</p>${EX.filter(e=>x.ex[e.id]).map(e=>{const g=x.ex[e.id];return`<div class="log">${e.name}<br><span class="mut sm">${kg(e,g.load??0)} · ${g.sets.filter(Boolean).join('/')}${g.rpe?' · RPE '+fr(g.rpe):''}</span></div>`}).join('')}<div class="act"><button data-edit="${x.id}">Modifier</button><button data-del="${x.id}">${del==x.id?'Confirmer ?':'Supprimer'}</button></div></section>`).join(''):`<div class="card"><h3>Aucune séance</h3><p>Enregistre ta première séance et elle s’affichera ici.</p><button class="main" data-tab="seance">Commencer ${DAYS[nextDay()]}</button></div>`)+
-`<section class="card"><h3>Sauvegarde</h3><p class="mut sm" style="margin-top:6px">${saveState||(remote?'Tes séances sont enregistrées sur ton compte Claude et sur cet appareil.':'Tes séances sont enregistrées sur cet appareil seulement. Copie une sauvegarde de temps en temps.')}</p><div class="act"><button id="copy">Copier ma sauvegarde</button><button id="imp">Importer</button></div><label for="bk">Texte de sauvegarde</label><textarea id="bk" spellcheck="false" placeholder="Colle ici une sauvegarde, puis appuie sur Importer"></textarea><p id="bkm" class="sm" role="status">${bkMsg}</p></section>`;bkMsg=''}
-function render(){head();({seance,exos,histo})[tab]()}
+`<section class="card"><h3>Position dans le cycle</h3><p class="mut sm" style="margin-top:6px">Pour corriger la semaine, la charge ou les reps d’un exo.</p><button data-pos="1" style="width:100%;margin-top:10px">Régler où j’en suis</button></section><section class="card"><h3>Sauvegarde</h3><p class="mut sm" style="margin-top:6px">${saveState||(remote?'Tes séances sont enregistrées sur ton compte Claude et sur cet appareil.':'Tes séances sont enregistrées sur cet appareil seulement. Copie une sauvegarde de temps en temps.')}</p><div class="act"><button id="copy">Copier ma sauvegarde</button><button id="imp">Importer</button></div><label for="bk">Texte de sauvegarde</label><textarea id="bk" spellcheck="false" placeholder="Colle ici une sauvegarde, puis appuie sur Importer"></textarea><p id="bkm" class="sm" role="status">${bkMsg}</p></section>`;bkMsg=''}
+function pos(){
+  $('#main').innerHTML=`<section class="card"><h3>Remplissage rapide</h3><p class="mut sm" style="margin:6px 0">Choisis la semaine que tu dois faire maintenant : tout se remplit d’après le plan. Corrige ensuite les exos où tu en es ailleurs.</p><label for="wk">Prochaine semaine à faire</label><select id="wk"><option value="">Choisir</option>${Array.from({length:12},(_,i)=>`<option value="${i}">S${i+1}</option>`).join('')}</select></section>`+
+  order.map(d=>`<section class="card"><h3>${DAYS[d]}</h3>${EX.filter(e=>e.day==d).map(e=>{const s=replay(e,sessions(),adjs()).s,p=presc(e,s),w=s.w,l=fr(p.load),q=s.r;
+  return`<div class="log" data-p="${e.id}" data-was="${[w??'',l,q??''].join('|')}"><b>${e.name}</b><div class="act" style="margin-top:0">${e.t=='poly'?`<div><label for="pw-${e.id}">Semaine à faire</label><select id="pw-${e.id}" data-w>${e.rows.map((_,i)=>`<option value="${i}"${i==w?' selected':''}>S${i+1}</option>`).join('')}</select></div>`:`<div><label for="pr-${e.id}">Reps à faire</label><input id="pr-${e.id}" data-r inputmode="numeric" value="${q}"></div>`}<div><label for="pl-${e.id}">${e.kind=='pdc'?'Lest (kg)':'Charge (kg)'}</label><input id="pl-${e.id}" data-l inputmode="decimal" value="${l}"></div></div></div>`}).join('')}</section>`).join('')+
+  `<button class="main" id="posok">Valider</button><button data-tab="seance" style="width:100%;margin-top:8px">Annuler</button>`}
+const pv=c=>[c.querySelector('[data-w]')?.value??'',c.querySelector('[data-l]').value.trim(),c.querySelector('[data-r]')?.value??''];
+function posFill(c,s){const e=EX.find(x=>x.id==c.dataset.p);c.querySelector('[data-l]').value=fr(presc(e,s).load);if(e.t=='poly')c.querySelector('[data-w]').value=s.w;else c.querySelector('[data-r]').value=s.r}
+function posSave(){const now=Date.now(),adj={...adjs()};
+  document.querySelectorAll('[data-p]').forEach(c=>{const v=pv(c);if(v.join('|')==c.dataset.was)return;adj[c.dataset.p]={w:num(v[0])||0,load:num(v[1]),r:num(v[2])||0,at:now}});
+  put(clean({id:'adj',mod:now,adj}));order.forEach(d=>ls.set('draft.'+d,null));tab='seance';go(nextDay());scrollTo(0,0)}
+function render(){head();({seance,exos,histo,pos})[tab]()}
 function go(d){day=d;edit=null;after=null;ask=false;loadDraft();render()}
 function live(card){const e=EX.find(x=>x.id==card.dataset.ex),{s}=ST[e.id],g=draft.ex[e.id];
   card.querySelector('.next').innerHTML=nextHtml(e,s);if(e.kind=='bar')card.querySelector('.pl').innerHTML=plates(g?.load??ST[e.id].p.load);
@@ -292,7 +306,9 @@ function save(){
   render();scrollTo(0,0)}
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('button');if(!b)return;const d=b.dataset,card=b.closest('[data-ex]');
-  if(d.tab){tab=d.tab;del=null;if(edit||after){edit=null;after=null;day=nextDay();loadDraft()}render();scrollTo(0,0)}
+  if(d.pos){tab='pos';edit=null;after=null;render();scrollTo(0,0)}
+  else if(b.id=='posok')posSave();
+  else if(d.tab){tab=d.tab;del=null;if(edit||after){edit=null;after=null;day=nextDay();loadDraft()}render();scrollTo(0,0)}
   else if(d.day)go(d.day);
   else if(d.go){go(nextDay());scrollTo(0,0)}
   else if(d.light){light=d.light=='1';ls.set('light',light);render();scrollTo(0,0)}
@@ -312,7 +328,9 @@ document.addEventListener('click',async ev=>{
   else if(b.id=='imp'){let a;try{a=JSON.parse($('#bk').value)}catch{}if(!Array.isArray(a)){$('#bkm').textContent='Ce texte n’est pas une sauvegarde valide. Colle-la en entier.';return}
     const ch=merge(a);if(ch)for(const x of all.values())push(x);bkMsg=ch?'Sauvegarde importée.':'Tout était déjà là.';day=nextDay();loadDraft();render()}});
 document.addEventListener('input',ev=>{const c=ev.target.closest('[data-ex]');if(c){read(c);live(c)}else if(ev.target.id=='date'&&ev.target.value)draft.date=ev.target.value});
-document.addEventListener('change',ev=>{if(ev.target.id=='pick'){exo=ev.target.value;render()}});
+document.addEventListener('change',ev=>{if(ev.target.id=='pick'){exo=ev.target.value;render()}
+  else if(ev.target.id=='wk'&&ev.target.value!=='')document.querySelectorAll('[data-p]').forEach(c=>posFill(c,at(EX.find(x=>x.id==c.dataset.p),+ev.target.value)));
+  else if('w'in ev.target.dataset){const c=ev.target.closest('[data-p]');if(c)posFill(c,at(EX.find(x=>x.id==c.dataset.p),+ev.target.value))}});
 const barRO=new ResizeObserver(()=>draft&&drawBar());barRO.observe($('#bar'));
 go(nextDay());
 (async()=>{try{
@@ -323,7 +341,7 @@ go(nextDay());
     if(sn.metadata?.fromCache)return;
     const seen=new Map(sn.docs.map(d=>[d.id,d.data()])),ch=merge([...seen.values()]);
     if(first){first=false;remote=col;for(const x of all.values()){const r=seen.get(x.id);if(!r||(+r.mod||0)<x.mod)push(x)}}
-    if(ch&&!edit&&!after){const busy=Object.values(draft.ex).some(did)||document.activeElement?.matches('input,textarea');if(!busy){day=nextDay();loadDraft();render()}else if(tab!='seance'&&!document.activeElement?.matches('textarea'))render()}
+    if(ch&&!edit&&!after){const busy=Object.values(draft.ex).some(did)||document.activeElement?.matches('input,textarea');if(!busy&&tab!='pos'){day=nextDay();loadDraft();render()}else if(tab!='seance'&&tab!='pos'&&!document.activeElement?.matches('textarea'))render()}
     else if(tab=='histo'&&!document.activeElement?.matches('textarea'))render()
   },()=>{saveState='La synchro n’est pas disponible. Tes données restent sur cet appareil.'})
 }catch{}})();
