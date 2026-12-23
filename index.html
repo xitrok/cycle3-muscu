@@ -91,7 +91,7 @@ const DAYS={UA:'Upper A',LA:'Lower A',UB:'Upper B',LB:'Lower B'};
 const EX=[
 poly('tirage','UA','Tirage poitrine','mach',[46.1,47.3,49.5,50.7,51.9,53.1,54.3,55.4,57.7,58.9,60.1,61.3],TAIL5,1.1),
 poly('dc','UA','Développé couché','bar',[45,45.2,47.6,47.6,50,50,52.6,52.6,55,55,55,57.6],TAIL5,2.5),
-poly('rowinc','UA','Rowing incliné (haltère)','db',[16,16,16,18,18,18,18,20,20,20,20,22],TAIL5,2),
+{...iso('rowinc','UA','Rowing incliné (haltère)','db',20,22,11,15,8),sets:4,rest:180},
 iso('butter','UA','Butterfly','mach',59,63,12,20,10),
 iso('latA','UA','Élévation latérale','db',9,10,17,30,12),
 iso('pupitre','UA','Curl pupitre','mach',18,19,12,20,10),
@@ -104,7 +104,7 @@ iso('mollets','LA','Presse mollets','mach',45,48,16,20,10),
 iso('genoux','LA','Relevé de genoux','pdc',0,0,13,99,13),
 poly('dips','UB','Dips','pdc',[0,0,1.3,1.3,2.6,2.6,3.9,3.9,5.2,5.2,6.5,6.5],TAIL5,1.3),
 poly('rowass','UB','Rowing assis (machine)','mach',[52.8,54.4,56,57.6,59.1,60.7,62.3,63.9,65.5,67.1,68.6,70.2],TAIL5,1.1),
-poly('dm','UB','Développé militaire','bar',[22.6,22.6,22.6,25,25,25.2,25.2,27.6,27.6,27.8,27.8,30],TAIL5,2.5),
+{id:'dm',day:'UB',name:'Développé militaire',kind:'bar',t:'micro',step:2.5,L:30,r:10,re:10},
 iso('triceps','UB','Extension triceps corde','mach',18,19,10,20,10),
 iso('tripoulie','UB','Extension triceps poulie','mach',4.6,5.7,12,20,10),
 iso('oiseau','UB','Oiseau (machine)','mach',25,27,22,30,12),
@@ -119,13 +119,15 @@ const near=(list,x)=>list.reduce((a,b)=>Math.abs(b-x)<Math.abs(a-x)?b:a);
 const DB=[1,2,3,4,5,6,7,8,9,10,...Array.from({length:20},(_,i)=>12+2*i)];
 const BARS=[...SIDES.keys()].map(w=>R(20+2*w));
 const snap=(k,x)=>{x=Math.max(0,R(x));return k=='db'?near(DB,x):k=='bar'?near(BARS,x):x};
-const init=e=>e.t=='poly'?{w:0,off:0,lvl:0,rx:0,h8:0,slow:false,conf:false,cyc:1}:{L:e.L,r:e.r,sets:3,lvl:0,rx:0,h8:0};
+const init=e=>e.t=='poly'?{w:0,off:0,lvl:0,rx:0,h8:0,slow:false,conf:false,cyc:1}:e.t=='micro'?{L:e.L,r:10,k:0,lvl:0,rx:0,h8:0}:{L:e.L,r:e.r,sets:e.sets||3,lvl:0,rx:0,h8:0};
+const up=L=>BARS.filter(x=>x>=L+2.4).sort((a,b)=>a-b)[0]||L,down=L=>BARS.filter(x=>x<=L-2.4).sort((a,b)=>b-a)[0]||20;
 function presc(e,s,light){
   /* deload : -30 % de charge, mêmes séries et mêmes reps */
   const lt=x=>light?snap(e.kind,x*.7):x;
   if(e.t=='poly'){const a=e.rows[s.w];
-    return{load:lt(snap(e.kind,a[0]+s.off)),sets:Math.max(2,a[1]-(s.lvl>=3?1:0)),reps:a[2]-(s.lvl>=4?2:0),rest:a[3]+s.rx,rpe:light?6:a[4]}}
-  return{load:s.L==null?null:lt(s.L),sets:s.sets,reps:s.r,rest:(s.r>=16?120:90)+s.rx,rpe:light?6:null}}
+    return{load:lt(snap(e.kind,a[0]+s.off)),sets:Math.max(3,a[1]-(s.lvl>=3?1:0)),reps:a[2]-(s.lvl>=4?2:0),rest:a[3]+s.rx,rpe:light?6:a[4]}}
+  if(e.t=='micro'){const n=s.lvl>=3?3:4;return{load:lt(s.L),sets:n,reps:s.lvl>=4?8:10,rest:180+s.rx,rpe:light?6:null,heavy:!light&&s.k?{n:Math.min(s.k,n),load:up(s.L)}:null}}
+  return{load:s.L==null?null:lt(s.L),sets:s.sets,reps:s.r,rest:(e.rest||(s.r>=16?120:90))+s.rx,rpe:light?6:null}}
 /* log {load,sets:[],rpe} -> [état suivant, raison] */
 function step(e,s0,g){
   const s={...s0},p=presc(e,s0),L=g.load==null?p.load:g.load,done=g.sets.filter(x=>x>0),rpe=g.rpe;
@@ -136,7 +138,7 @@ function step(e,s0,g){
     const d=rpe-p.rpe;
     const skip=rpe<=6&&d<0;
     if(rpe>=9||rpe>=8&&d>=1){
-      s.lvl++;s.conf=false;s.h8=0;if(s.lvl==1)s.rx=rpe>=9?60:30;
+      s.lvl++;if(s.lvl==3&&e.rows[s.w][1]<=3)s.lvl=4;s.conf=false;s.h8=0;if(s.lvl==1)s.rx=rpe>=9?60:30;
       if(s.lvl>=5){Object.assign(s,{w:0,lvl:0,rx:0,slow:false,off:e.kind=='pdc'?0:R(.8*L-e.rows[0][0])});return[s,e.kind=='pdc'?'Tout a été modulé : recyclage, tu repars au poids du corps.':'Tout a été modulé : recyclage, tu repars à -20 %.']}
       if(s.lvl==2)s.slow=true;
       return[s,'RPE trop haut, même charge. '+['',`Repos +${s.rx==60?'1 min':'30 s'}.`,'Progression plus lente : chaque palier se valide deux fois.','Une série en moins.','Deux reps en moins.'][s.lvl]]}
@@ -147,16 +149,27 @@ function step(e,s0,g){
     if(s.w==11){Object.assign(s,{w:0,lvl:0,rx:0,slow:false,cyc:s.cyc+1,off:e.kind=='pdc'?0:R(.8*L-e.rows[0][0])});return[s,'Les 12 semaines sont finies : nouveau cycle à 80 %.']}
     if(skip){s.w=Math.min(11,s.w+2);return[s,'Trop facile : tu sautes une semaine.']}
     s.w++;return[s,(d>=1?'RPE un peu haut mais correct':'RPE dans la cible')+' : tu avances d’une semaine.'+x]}
+  if(e.t=='micro'){
+    s.L=L;if(!rpe)return[s,'RPE non noté : je garde la même séance.'];
+    if(rpe>=9){s.lvl++;s.h8=0;if(s.lvl==1){s.rx=30;return[s,'RPE 9 ou plus : mêmes charges, repos +30 s.']}
+      if(s.lvl==2){s.rx=60;return[s,'Encore RPE 9 : mêmes charges, encore 30 s de repos en plus.']}
+      if(s.lvl==3)return[s,'Toujours RPE 9 : une série en moins.'];
+      if(s.lvl==4)return[s,'Toujours RPE 9 : tu passes à 8 reps.'];
+      Object.assign(s,{L:snap('bar',L*.8),k:0,lvl:0,rx:0});return[s,'Tout a été modulé : recyclage à -20 %.']}
+    if(miss)return[s,'Reps ou séries incomplètes : on refait la même séance.'];
+    let x='';if(rpe>=8){if(s.h8){s.h8=0;if(!s.lvl){s.lvl=1;s.rx=30;x=' Deux RPE 8 de suite : repos +30 s.'}}else s.h8=1}else s.h8=0;
+    s.k+=rpe<=6?2:1;while(s.k>p.sets){s.k-=p.sets;s.L=up(s.L)}
+    return[s,(rpe<=6?'Facile : deux séries de plus passent au poids du dessus.':'Bien : une série de plus passe au poids du dessus.')+x]}
   if(e.kind!='pdc')s.L=L;
   if(!rpe)return[s,'RPE non noté : je garde les mêmes reps.'];
   if(rpe>=9){
     s.lvl++;s.h8=0;
     if(s.lvl==1){s.rx=30;return[s,'RPE 9 ou plus : mêmes reps, repos +30 s.']}
     if(s.lvl==2){s.rx=60;return[s,'Encore RPE 9 : mêmes reps, encore 30 s de repos en plus.']}
-    if(s.lvl==3){s.sets=2;return[s,'Toujours RPE 9 : une série en moins.']}
+    if(s.lvl==3){s.sets=(e.sets||3)-1;return[s,'Toujours RPE 9 : une série en moins.']}
     if(e.kind=='pdc')s.r=Math.max(5,Math.round(s.r*.8));
     else{let n=snap(e.kind,L*.8);if(e.kind=='db'&&n>=L)n=DB[Math.max(0,DB.indexOf(n)-1)];s.L=n;s.r=e.re}
-    Object.assign(s,{lvl:0,rx:0,sets:3});return[s,'Tout a été modulé : recyclage à -20 %.']}
+    Object.assign(s,{lvl:0,rx:0,sets:e.sets||3});return[s,'Tout a été modulé : recyclage à -20 %.']}
   if(miss){s.h8=0;return[s,'Reps ou séries incomplètes : on garde les mêmes reps.']}
   let y='';if(rpe>=8){if(s.h8){s.h8=0;if(!s.lvl){s.lvl=1;s.rx=30;y=' Deux RPE 8 de suite : repos +30 s.'}}else s.h8=1}else s.h8=0;
   const b=Math.min(...done);
@@ -172,7 +185,8 @@ const ls={get(k,d){try{return JSON.parse(localStorage.getItem('c3.'+k))??d}catch
 const fr=n=>String(n).replace('.',','),num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)&&n>=0&&n<2000?n:null};
 const mmss=s=>Math.floor(s/60)+'min'+(s%60?String(s%60).padStart(2,'0'):'');
 const kg=(e,l)=>e.kind=='pdc'?(l?`+${fr(l)} kg`:'Poids du corps'):fr(l)+' kg';
-const goal=(e,p)=>`${p.sets}×${p.reps} · ${kg(e,p.load)}`;
+const goal=(e,p)=>{const h=p.heavy;return!h?`${p.sets}×${p.reps} · ${kg(e,p.load)}`:h.n>=p.sets?`${p.sets}×${p.reps} · ${fr(h.load)} kg`:`${h.n}×${p.reps} · ${fr(h.load)} kg puis ${p.sets-h.n}×${p.reps} · ${fr(p.load)} kg`};
+const lg=(e,g)=>kg(e,g.load??0)+(g.h?` (${g.h} série${g.h>1?'s':''} à ${fr(up(g.load))} kg)`:'');
 const today=()=>{const d=new Date();return[d.getFullYear(),d.getMonth()+1,d.getDate()].map(x=>String(x).padStart(2,'0')).join('-')};
 const dfr=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})};
 function clean(x){
@@ -181,7 +195,7 @@ function clean(x){
   if(x.id=='adj'){o.adj={};for(const e of EX){const a=x.adj?.[e.id];if(a)o.adj[e.id]={w:Math.round(num(a.w)||0),load:num(a.load),r:Math.round(num(a.r)||0),lvl:Math.round(num(a.lvl)||0),at:+a.at||0}}return o}
   if(!DAYS[x.day]||!/^\d{4}-\d\d-\d\d$/.test(x.date))return null;
   Object.assign(o,{day:x.day,date:x.date,at:+x.at||0,light:!!x.light,...(x.imp?{imp:true}:{}),form:['bien','fatigue','ko'].includes(x.form)?x.form:'',ex:{}});
-  for(const e of EX){const g=x.ex?.[e.id];if(!g)continue;const sets=(Array.isArray(g.sets)?g.sets:[]).slice(0,8).map(v=>num(v)||0);if(sets.some(v=>v))o.ex[e.id]={load:g.load==null?null:num(g.load),sets,rpe:num(g.rpe)||null}}
+  for(const e of EX){const g=x.ex?.[e.id];if(!g)continue;const sets=(Array.isArray(g.sets)?g.sets:[]).slice(0,8).map(v=>num(v)||0);if(sets.some(v=>v))o.ex[e.id]={load:g.load==null?null:num(g.load),sets,rpe:num(g.rpe)||null,...(num(g.h)?{h:Math.min(5,Math.round(num(g.h)))}:{})}}
   return o}
 let all=new Map(),remote=null,saveState='';
 for(const x of ls.get('sessions',[])){const c=clean(x);if(c)all.set(c.id,c)}
@@ -254,8 +268,10 @@ const gapDays=()=>{const a=sessions().at(-1);if(!a)return 0;const t=s=>{const[y,
 function goBack(){const g=gapDays(),k=g<19?4:g<28?6:0,now=Date.now(),adj={};
   for(const e of EX){const s=replay(e,sessions(),adjs()).s;
     if(e.t=='poly'){const w=k?Math.max(0,s.w-k):0,L=e.rows[s.w][0]+s.off;adj[e.id]={w,load:k?snap(e.kind,e.rows[w][0]+s.off):snap(e.kind,L*.8),r:0,lvl:0,at:now}}
+    else if(e.t=='micro')adj[e.id]={w:0,load:k==4?down(s.L):k?down(down(s.L)):snap('bar',s.L*.8),r:10,lvl:0,at:now};
     else adj[e.id]={w:0,load:s.L==null?null:k?s.L:snap(e.kind,s.L*.8),r:k?Math.max(Math.min(e.re,s.r),s.r-k):e.re,lvl:0,at:now}}
   put(clean({id:'adj',mod:now,adj}));order.forEach(d=>ls.set('draft.'+d,null));go(day)}
+const pl2=(L,p)=>{const h=p.heavy;return(h?`<p class="sm">Série${h.n>1?'s':''} à ${fr(up(L))} kg</p>`+plates(up(L)):'')+(!h||h.n<p.sets?(h?`<p class="sm">Puis à ${fr(L)} kg</p>`:'')+plates(L):'')};
 let ST={};
 function seance(){
   if(after){const d=after;$('#main').innerHTML=`<div class="card"><h2>Séance enregistrée</h2><p class="mut">Ton prochain ${DAYS[d]} :</p>${EX.filter(e=>e.day==d).map(e=>`<div class="log"><b>${e.name}</b><br>${goal(e,presc(e,replay(e,sessions(),adjs()).s))}</div>`).join('')}<button class="main" data-go="1">Voir la suite : ${DAYS[nextDay()]}</button></div>`;return}
@@ -264,9 +280,9 @@ function seance(){
     const{s,h}=replay(e,bf,adjs(),edit?edit.at:Infinity),p=presc(e,s,isLight()),g=draft.ex[e.id]||{},l=h.at(-1);ST[e.id]={s,p};
     return`<section class="card" data-ex="${e.id}"><h3>${e.name}</h3>
 <div class="goal"><span class="num">${goal(e,p)}</span><span class="mut">${e.t=='poly'?(isLight()?'':`S${s.w+1} · `)+`RPE visé ${fr(p.rpe)}`:p.rpe?'RPE 6 max':'RPE sous 9'}</span></div>
-${ALT[e.id]&&!edit?`<p class="mut sm" style="margin:-6px 0 12px">Une séance sur deux, en alternance. <button data-swap style="min-height:36px;margin-top:4px">Faire ${ALT[e.id]=='hack'?'le hack squat':'la presse'} à la place</button></p>`:''}${warm(e,p)}<div class="pl">${e.kind=='bar'?plates(g.load??p.load):''}</div>
-${l?`<p class="mut sm">Dernière fois : ${kg(e,l.g.load??0)}, ${l.g.sets.filter(Boolean).join('/')} reps${l.g.rpe?', RPE '+fr(l.g.rpe):''}</p>`:''}
-<label for="l-${e.id}">${e.kind=='pdc'?'Lest (kg)':'Charge (kg)'}</label>
+${ALT[e.id]&&!edit?`<p class="mut sm" style="margin:-6px 0 12px">Une séance sur deux, en alternance. <button data-swap style="min-height:36px;margin-top:4px">Faire ${ALT[e.id]=='hack'?'le hack squat':'la presse'} à la place</button></p>`:''}${warm(e,p)}<div class="pl">${e.kind=='bar'?pl2(g.load??p.load,p):''}</div>
+${l?`<p class="mut sm">Dernière fois : ${lg(e,l.g)}, ${l.g.sets.filter(Boolean).join('/')} reps${l.g.rpe?', RPE '+fr(l.g.rpe):''}</p>`:''}
+<label for="l-${e.id}">${e.kind=='pdc'?'Lest (kg)':p.heavy?'Charge de base (kg)':'Charge (kg)'}</label>
 <div class="step"><button data-inc="-1" aria-label="Moins lourd">−</button><input id="l-${e.id}" data-load inputmode="decimal" value="${fr(g.load??p.load)}"><button data-inc="1" aria-label="Plus lourd">+</button></div>
 <p class="lab">Reps par série</p>
 <div class="sets">${Array.from({length:Math.max(p.sets,g.sets?.length||0)},(_,i)=>`<input id="r-${e.id}-${i}" data-set="${i}" inputmode="numeric" aria-label="Série ${i+1}" placeholder="${p.reps}" value="${g.sets?.[i]||''}">`).join('')}</div>
@@ -284,15 +300,15 @@ function exos(){
   const e=EX.find(x=>x.id==exo),{s,h}=replay(e,sessions(),adjs()),p=presc(e,s);
   $('#main').innerHTML=`<label for="pick">Exercice</label><select id="pick">${order.map(d=>`<optgroup label="${DAYS[d]}">${EX.filter(x=>x.day==d).map(x=>`<option value="${x.id}"${x.id==exo?' selected':''}>${x.name}</option>`).join('')}</optgroup>`).join('')}</select>
 <section class="card" style="margin-top:14px"><p class="mut sm">Prochaine séance</p><p class="num" style="font-size:34px;color:var(--txt)">${goal(e,p)}</p><p>Repos ${mmss(p.rest)}${p.rpe?`, RPE visé ${fr(p.rpe)}`:', RPE sous 9'}</p></section>
-<section class="card"><h3>${e.t=='poly'&&e.kind!='pdc'?'Charge (kg)':e.t=='poly'?'Lest (kg)':'Reps par série, en moyenne'}</h3>${h.length>1?'<svg id="chart" role="img" aria-label="Courbe de progression"></svg>':'<p class="mut" style="margin-top:8px">La courbe apparaît après deux séances.</p>'}</section>
+<section class="card"><h3>${e.t!='iso'&&e.kind!='pdc'?'Charge (kg)':e.t=='poly'?'Lest (kg)':'Reps par série, en moyenne'}</h3>${h.length>1?'<svg id="chart" role="img" aria-label="Courbe de progression"></svg>':'<p class="mut" style="margin-top:8px">La courbe apparaît après deux séances.</p>'}</section>
 ${e.t=='poly'?`<section class="card"><h3>Plan des 12 semaines</h3><table><thead><tr><th>Sem.</th><th>Charge</th><th>Séries</th><th>Repos</th><th>RPE</th></tr></thead><tbody>${e.rows.map((r,i)=>`<tr${i==s.w?' class="cur"':''}><td>S${i+1}</td><td>${e.kind=='pdc'&&!r[0]?'PDC':fr(r[0])}</td><td>${r[1]}×${r[2]}</td><td>${mmss(r[3])}</td><td>${fr(r[4])}</td></tr>`).join('')}</tbody></table>${s.off?`<p class="mut sm" style="margin-top:8px">Ta charge réelle est décalée de ${s.off>0?'+':'−'}${fr(Math.abs(s.off))} kg par rapport au plan.</p>`:''}</section>`:''}
-<section class="card"><h3>Mes séances</h3>${h.length?[...h].reverse().map(o=>`<div class="log"><b>${dfr(o.x.date)}</b> · ${kg(e,o.g.load??0)} · ${o.g.sets.filter(Boolean).join('/')}${o.g.rpe?' · RPE '+fr(o.g.rpe):''}<br><span class="mut sm">${o.why}</span></div>`).join(''):'<p class="mut" style="margin-top:8px">Rien encore pour cet exo.</p>'}</section>`;
-  const c=$('#chart');if(c){const v=h.map(o=>{const d=o.g.sets.filter(Boolean);return e.t=='poly'?o.g.load??0:R(d.reduce((a,b)=>a+b,0)/d.length)}),W=c.clientWidth,a=Math.min(...v),b=Math.max(...v),X=i=>16+i*(W-32)/(v.length-1),Y=q=>150-(q-a)/((b-a)||1)*110;
+<section class="card"><h3>Mes séances</h3>${h.length?[...h].reverse().map(o=>`<div class="log"><b>${dfr(o.x.date)}</b> · ${lg(e,o.g)} · ${o.g.sets.filter(Boolean).join('/')}${o.g.rpe?' · RPE '+fr(o.g.rpe):''}<br><span class="mut sm">${o.why}</span></div>`).join(''):'<p class="mut" style="margin-top:8px">Rien encore pour cet exo.</p>'}</section>`;
+  const c=$('#chart');if(c){const v=h.map(o=>{const d=o.g.sets.filter(Boolean);return e.t!='iso'?(o.g.h>=2?up(o.g.load):o.g.load??0):R(d.reduce((a,b)=>a+b,0)/d.length)}),W=c.clientWidth,a=Math.min(...v),b=Math.max(...v),X=i=>16+i*(W-32)/(v.length-1),Y=q=>150-(q-a)/((b-a)||1)*110;
     c.innerHTML=`<polyline points="${v.map((q,i)=>X(i)+','+Y(q)).join(' ')}" fill="none" stroke="var(--txt)" stroke-width="3" stroke-linejoin="round"/>`+v.map((q,i)=>`<circle cx="${X(i)}" cy="${Y(q)}" r="4" fill="var(--txt)"/>`+(i==0||i==v.length-1?`<text x="${X(i)}" y="${Y(q)-12}" text-anchor="${i?'end':'start'}" fill="var(--ink)" font-weight="600">${fr(q)}</text><text x="${X(i)}" y="182" text-anchor="${i?'end':'start'}" fill="var(--mut)" font-size="13">${esc(dfr(h[i].x.date))}</text>`:'')).join('')}}
 let del=null;
 function histo(){
   const S=sessions().reverse();
-  $('#main').innerHTML=(S.length?S.map(x=>`<section class="card"><h3>${DAYS[x.day]}</h3><p class="mut">${dfr(x.date)}${x.light?' · légère':''}${x.form?' · '+{bien:'Bien',fatigue:'Fatigué',ko:'KO'}[x.form]:''}</p>${EX.filter(e=>x.ex[e.id]).map(e=>{const g=x.ex[e.id];return`<div class="log">${e.name}<br><span class="mut sm">${kg(e,g.load??0)} · ${g.sets.filter(Boolean).join('/')}${g.rpe?' · RPE '+fr(g.rpe):''}</span></div>`}).join('')}<div class="act"><button data-edit="${x.id}">Modifier</button><button data-del="${x.id}">${del==x.id?'Confirmer ?':'Supprimer'}</button></div></section>`).join(''):`<div class="card"><h3>Aucune séance</h3><p>Enregistre ta première séance et elle s’affichera ici.</p><button class="main" data-tab="seance">Commencer ${DAYS[nextDay()]}</button></div>`)+
+  $('#main').innerHTML=(S.length?S.map(x=>`<section class="card"><h3>${DAYS[x.day]}</h3><p class="mut">${dfr(x.date)}${x.light?' · légère':''}${x.form?' · '+{bien:'Bien',fatigue:'Fatigué',ko:'KO'}[x.form]:''}</p>${EX.filter(e=>x.ex[e.id]).map(e=>{const g=x.ex[e.id];return`<div class="log">${e.name}<br><span class="mut sm">${lg(e,g)} · ${g.sets.filter(Boolean).join('/')}${g.rpe?' · RPE '+fr(g.rpe):''}</span></div>`}).join('')}<div class="act"><button data-edit="${x.id}">Modifier</button><button data-del="${x.id}">${del==x.id?'Confirmer ?':'Supprimer'}</button></div></section>`).join(''):`<div class="card"><h3>Aucune séance</h3><p>Enregistre ta première séance et elle s’affichera ici.</p><button class="main" data-tab="seance">Commencer ${DAYS[nextDay()]}</button></div>`)+
 `<section class="card"><h3>Position dans le cycle</h3><p class="mut sm" style="margin-top:6px">Pour corriger la semaine, la charge ou les reps d’un exo.</p><button data-pos="1" style="width:100%;margin-top:10px">Régler où j’en suis</button></section><section class="card"><h3>Sauvegarde</h3><p class="mut sm" style="margin-top:6px">${saveState||(remote?'Tes séances sont enregistrées sur ton compte Claude et sur cet appareil.':'Tes séances sont enregistrées sur cet appareil seulement. Copie une sauvegarde de temps en temps.')}</p><div class="act"><button id="copy">Copier ma sauvegarde</button><button id="imp">Importer</button></div><label for="bkf">Ou choisis un fichier de sauvegarde</label><input type="file" id="bkf" accept=".json,application/json,text/plain" style="padding:9px"><label for="bk">Texte de sauvegarde</label><textarea id="bk" spellcheck="false" placeholder="Colle ici une sauvegarde, puis appuie sur Importer"></textarea><p id="bkm" class="sm" role="status">${bkMsg}</p></section>`;bkMsg=''}
 function pos(){
   $('#main').innerHTML=`<section class="card"><h3>Remplissage rapide</h3><p class="mut sm" style="margin:6px 0">Choisis la semaine que tu dois faire maintenant : tout se remplit d’après le plan. Corrige ensuite les exos où tu en es ailleurs.</p><label for="wk">Prochaine semaine à faire</label><select id="wk"><option value="">Choisir</option>${Array.from({length:12},(_,i)=>`<option value="${i}">S${i+1}</option>`).join('')}</select></section>`+
@@ -307,10 +323,10 @@ function posSave(){const now=Date.now(),adj={...adjs()};
 function render(){head();({seance,exos,histo,pos})[tab]()}
 function go(d){day=d;swap=false;edit=null;after=null;ask=false;loadDraft();render()}
 function live(card){const e=EX.find(x=>x.id==card.dataset.ex),{s}=ST[e.id],g=draft.ex[e.id];
-  card.querySelector('.next').innerHTML=nextHtml(e,s);if(e.kind=='bar')card.querySelector('.pl').innerHTML=plates(g?.load??ST[e.id].p.load);
+  card.querySelector('.next').innerHTML=nextHtml(e,s);if(e.kind=='bar')card.querySelector('.pl').innerHTML=pl2(g?.load??ST[e.id].p.load,ST[e.id].p);
   card.querySelectorAll('[data-rpe]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.rpe==g?.rpe));ask=false;saveDraft();head()}
 function read(card){const id=card.dataset.ex,g=draft.ex[id]||{rpe:null};
-  g.load=num(card.querySelector('[data-load]').value)??ST[id].p.load;g.sets=[...card.querySelectorAll('[data-set]')].map(i=>Math.round(num(i.value)||0));draft.ex[id]=g;return g}
+  g.load=num(card.querySelector('[data-load]').value)??ST[id].p.load;g.sets=[...card.querySelectorAll('[data-set]')].map(i=>Math.round(num(i.value)||0));const hv=ST[id].p.heavy;if(hv)g.h=hv.n;else delete g.h;draft.ex[id]=g;return g}
 let tEnd=0,tId,ac;
 function tick(){const l=Math.ceil((tEnd-Date.now())/1000),t=$('#timer');$('#tnum').textContent=l>0?`${Math.floor(l/60)}:${String(l%60).padStart(2,'0')}`:'C’est reparti !';
   if(l<=0&&!t.classList.contains('end')){t.classList.add('end');clearInterval(tId);try{navigator.vibrate?.([200,100,200]);for(const o of[0,.25,.5]){const s=ac.createOscillator(),v=ac.createGain();s.frequency.value=880;v.gain.value=.2;s.connect(v).connect(ac.destination);s.start(ac.currentTime+o);s.stop(ac.currentTime+o+.15)}}catch{}}}
