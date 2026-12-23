@@ -271,6 +271,8 @@ function goBack(){const g=gapDays(),k=g<19?4:g<28?6:0,now=Date.now(),adj={};
     else if(e.t=='micro')adj[e.id]={w:0,load:k==4?down(s.L):k?down(down(s.L)):snap('bar',s.L*.8),r:10,lvl:0,at:now};
     else adj[e.id]={w:0,load:s.L==null?null:k?s.L:snap(e.kind,s.L*.8),r:k?Math.max(Math.min(e.re,s.r),s.r-k):e.re,lvl:0,at:now}}
   put(clean({id:'adj',mod:now,adj}));order.forEach(d=>ls.set('draft.'+d,null));go(day)}
+const RPX=['butter','latA','pupitre','curlinc','triceps','tripoulie','oiseau'];
+const rpHtml=(e,p)=>RPX.includes(e.id)&&p.reps>=15&&!isLight()?`<p class="sm warm"><b>Rest-pause si besoin :</b> à partir de la 2e série, première pause après ${Math.floor(p.reps/2)+1} reps, 3 grandes respirations maximum, sans lâcher la charge.</p>`:'';
 const pl2=(L,p)=>{const h=p.heavy;return(h?`<p class="sm">Série${h.n>1?'s':''} à ${fr(up(L))} kg</p>`+plates(up(L)):'')+(!h||h.n<p.sets?(h?`<p class="sm">Puis à ${fr(L)} kg</p>`:'')+plates(L):'')};
 let ST={};
 function seance(){
@@ -280,7 +282,7 @@ function seance(){
     const{s,h}=replay(e,bf,adjs(),edit?edit.at:Infinity),p=presc(e,s,isLight()),g=draft.ex[e.id]||{},l=h.at(-1);ST[e.id]={s,p};
     return`<section class="card" data-ex="${e.id}"><h3>${e.name}</h3>
 <div class="goal"><span class="num">${goal(e,p)}</span><span class="mut">${e.t=='poly'?(isLight()?'':`S${s.w+1} · `)+`RPE visé ${fr(p.rpe)}`:p.rpe?'RPE 6 max':'RPE sous 9'}</span></div>
-${ALT[e.id]&&!edit?`<p class="mut sm" style="margin:-6px 0 12px">Une séance sur deux, en alternance. <button data-swap style="min-height:36px;margin-top:4px">Faire ${ALT[e.id]=='hack'?'le hack squat':'la presse'} à la place</button></p>`:''}${warm(e,p)}<div class="pl">${e.kind=='bar'?pl2(g.load??p.load,p):''}</div>
+${ALT[e.id]&&!edit?`<p class="mut sm" style="margin:-6px 0 12px">Une séance sur deux, en alternance. <button data-swap style="min-height:36px;margin-top:4px">Faire ${ALT[e.id]=='hack'?'le hack squat':'la presse'} à la place</button></p>`:''}${warm(e,p)}${rpHtml(e,p)}<div class="pl">${e.kind=='bar'?pl2(g.load??p.load,p):''}</div>
 ${l?`<p class="mut sm">Dernière fois : ${lg(e,l.g)}, ${l.g.sets.filter(Boolean).join('/')} reps${l.g.rpe?', RPE '+fr(l.g.rpe):''}</p>`:''}
 <label for="l-${e.id}">${e.kind=='pdc'?'Lest (kg)':p.heavy?'Charge de base (kg)':'Charge (kg)'}</label>
 <div class="step"><button data-inc="-1" aria-label="Moins lourd">−</button><input id="l-${e.id}" data-load inputmode="decimal" value="${fr(g.load??p.load)}"><button data-inc="1" aria-label="Plus lourd">+</button></div>
