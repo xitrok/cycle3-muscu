@@ -92,39 +92,40 @@ const EX=[
 poly('tirage','UA','Tirage poitrine','mach',[46.1,47.3,49.5,50.7,51.9,53.1,54.3,55.4,57.7,58.9,60.1,61.3],TAIL5,1.1),
 poly('dc','UA','Développé couché','bar',[45,45.2,47.6,47.6,50,50,52.6,52.6,55,55,55,57.6],TAIL5,2.5),
 poly('rowinc','UA','Rowing incliné (haltère)','db',[16,16,16,18,18,18,18,20,20,20,20,22],TAIL5,2),
-iso('butter','UA','Butterfly','mach',59,63,12,15,11),
-iso('latA','UA','Élévation latérale','db',9,10,17,25,17),
-iso('pupitre','UA','Curl pupitre','mach',18,19,12,15,11),
-iso('curlinc','UA','Curl incliné','db',6,7,12,18,10),
+iso('butter','UA','Butterfly','mach',59,63,12,20,10),
+iso('latA','UA','Élévation latérale','db',9,10,17,30,12),
+iso('pupitre','UA','Curl pupitre','mach',18,19,12,20,10),
+iso('curlinc','UA','Curl incliné','db',6,7,12,20,10),
 poly('hack','LA','Hack squat','mach',[45.6,47,48.3,49.7,51.1,52.4,53.8,55.2,56.5,57.9,59.3,60.6],T8(5),1.3),
 poly('presse','LA','Presse à cuisses','mach',[80,82.4,84.8,87.2,89.6,92,94.4,96.8,99.2,101.6,104,106.4],T8(4),2.4),
-iso('ext','LA','Extension jambes','mach',36.6,38.9,12,15,11),
-iso('legA','LA','Leg curl allongé','mach',32,34.6,12,15,11),
-iso('mollets','LA','Presse mollets','mach',45,48,16,20,15),
+iso('ext','LA','Extension jambes','mach',36.6,38.9,12,20,10),
+iso('legA','LA','Leg curl allongé','mach',32,34.6,12,20,10),
+iso('mollets','LA','Presse mollets','mach',45,48,16,20,10),
 iso('genoux','LA','Relevé de genoux','pdc',0,0,13,99,13),
 poly('dips','UB','Dips','pdc',[0,0,1.3,1.3,2.6,2.6,3.9,3.9,5.2,5.2,6.5,6.5],TAIL5,1.3),
 poly('rowass','UB','Rowing assis (machine)','mach',[52.8,54.4,56,57.6,59.1,60.7,62.3,63.9,65.5,67.1,68.6,70.2],TAIL5,1.1),
 poly('dm','UB','Développé militaire','bar',[22.6,22.6,22.6,25,25,25.2,25.2,27.6,27.6,27.8,27.8,30],TAIL5,2.5),
-iso('triceps','UB','Extension triceps corde','mach',18,19,10,15,11),
+iso('triceps','UB','Extension triceps corde','mach',18,19,10,20,10),
 iso('tripoulie','UB','Extension triceps poulie','mach',4.6,5.7,12,20,10),
-iso('oiseau','UB','Oiseau (machine)','mach',25,27,22,25,18),
+iso('oiseau','UB','Oiseau (machine)','mach',25,27,22,30,12),
 poly('sdt','LB','Soulevé de terre','bar',[55,57.6,60,60,62.6,65,65.2,67.6,70,70,72.6,75],T8(4),2.5),
 poly('sissy','LB','Sissy squat','pdc',[0,0,1.3,1.3,2.6,2.6,3.9,3.9,5.2,5.2,6.5,6.5],T8(4),1.3),
-iso('legB','LB','Leg curl allongé','mach',27,29,10,15,11),
-iso('crunch','LB','Crunch (machine)','mach',32,36,14,20,14),
-iso('molletsB','LB','Presse mollets','mach',45,48,16,20,15)];
+iso('legB','LB','Leg curl allongé','mach',27,29,10,20,10),
+iso('crunch','LB','Crunch (machine)','mach',32,36,14,20,10),
+iso('molletsB','LB','Presse mollets','mach',45,48,16,20,10)];
 const ALT={hack:'presse',presse:'hack'};
 const PL=[20,10,5,2.5,1.3],SIDES=(()=>{const m=new Map();for(let a=0;a<7;a++)for(let b=0;b<2;b++)for(let c=0;c<2;c++)for(let d=0;d<2;d++)for(let e=0;e<4;e++){const n=[a,b,c,d,e],w=R(n.reduce((s,k,i)=>s+k*PL[i],0)),q=a+b+c+d+e;if(!m.has(w)||m.get(w).q>q)m.set(w,{n,q})}return m})();
 const near=(list,x)=>list.reduce((a,b)=>Math.abs(b-x)<Math.abs(a-x)?b:a);
 const DB=[1,2,3,4,5,6,7,8,9,10,...Array.from({length:20},(_,i)=>12+2*i)];
 const BARS=[...SIDES.keys()].map(w=>R(20+2*w));
 const snap=(k,x)=>{x=Math.max(0,R(x));return k=='db'?near(DB,x):k=='bar'?near(BARS,x):x};
-const init=e=>e.t=='poly'?{w:0,off:0,lvl:0,slow:false,conf:false,cyc:1}:{L:e.L,r:e.r,sets:3,stall:0,lvl:0};
+const init=e=>e.t=='poly'?{w:0,off:0,lvl:0,rx:0,h8:0,slow:false,conf:false,cyc:1}:{L:e.L,r:e.r,sets:3,lvl:0,rx:0,h8:0};
 function presc(e,s,light){
-  if(e.t=='poly'){const a=e.rows[light?0:s.w];
-    if(light)return{load:snap(e.kind,a[0]+s.off),sets:2,reps:a[2],rest:120,rpe:6};
-    return{load:snap(e.kind,a[0]+s.off),sets:Math.max(2,a[1]-(s.lvl>=3?1:0)),reps:a[2]-(s.lvl>=4?2:0),rest:a[3]+(s.lvl>=1?30:0),rpe:a[4]}}
-  return{load:s.L,sets:light?2:s.sets,reps:s.r,rest:(s.r>=16?120:90)+(s.lvl>=1?30:0),rpe:light?6:null}}
+  /* deload : -30 % de charge, mêmes séries et mêmes reps */
+  const lt=x=>light?snap(e.kind,x*.7):x;
+  if(e.t=='poly'){const a=e.rows[s.w];
+    return{load:lt(snap(e.kind,a[0]+s.off)),sets:Math.max(2,a[1]-(s.lvl>=3?1:0)),reps:a[2]-(s.lvl>=4?2:0),rest:a[3]+s.rx,rpe:light?6:a[4]}}
+  return{load:s.L==null?null:lt(s.L),sets:s.sets,reps:s.r,rest:(s.r>=16?120:90)+s.rx,rpe:light?6:null}}
 /* log {load,sets:[],rpe} -> [état suivant, raison] */
 function step(e,s0,g){
   const s={...s0},p=presc(e,s0),L=g.load==null?p.load:g.load,done=g.sets.filter(x=>x>0),rpe=g.rpe;
@@ -133,36 +134,37 @@ function step(e,s0,g){
     s.off=R(s.off+L-p.load);
     if(!rpe)return[s,'RPE non noté : je garde la même séance.'];
     const d=rpe-p.rpe;
-    if(rpe>=9||d>=1){
-      s.lvl++;s.conf=false;
-      if(s.lvl>=5){Object.assign(s,{w:0,lvl:0,slow:false,off:e.kind=='pdc'?0:R(.8*L-e.rows[0][0])});return[s,e.kind=='pdc'?'Tout a été modulé : recyclage, tu repars au poids du corps.':'Tout a été modulé : recyclage, tu repars à -20 %.']}
+    const skip=rpe<=6&&d<0;
+    if(rpe>=9||rpe>=8&&d>=1){
+      s.lvl++;s.conf=false;s.h8=0;if(s.lvl==1)s.rx=rpe>=9?60:30;
+      if(s.lvl>=5){Object.assign(s,{w:0,lvl:0,rx:0,slow:false,off:e.kind=='pdc'?0:R(.8*L-e.rows[0][0])});return[s,e.kind=='pdc'?'Tout a été modulé : recyclage, tu repars au poids du corps.':'Tout a été modulé : recyclage, tu repars à -20 %.']}
       if(s.lvl==2)s.slow=true;
-      return[s,'RPE trop haut, même charge. '+['','Repos +30 s.','Progression plus lente : chaque palier se valide deux fois.','Une série en moins.','Deux reps en moins.'][s.lvl]]}
+      return[s,'RPE trop haut, même charge. '+['',`Repos +${s.rx==60?'1 min':'30 s'}.`,'Progression plus lente : chaque palier se valide deux fois.','Une série en moins.','Deux reps en moins.'][s.lvl]]}
     if(miss)return[s,'Reps ou séries incomplètes : on refait la même séance.'];
-    if(d>-1&&s.slow&&!s.conf){s.conf=true;return[s,'Progression lente : confirme ce palier une fois de plus.']}
-    s.conf=false;
-    if(s.w==11){Object.assign(s,{w:0,lvl:0,slow:false,cyc:s.cyc+1,off:e.kind=='pdc'?0:R(.8*L-e.rows[0][0])});return[s,'Les 12 semaines sont finies : nouveau cycle à 80 %.']}
-    if(d<=-1){s.w=Math.min(11,s.w+2);return[s,'Trop facile : tu sautes une semaine.']}
-    s.w++;return[s,'RPE dans la cible : tu avances d’une semaine.']}
+    if(!skip&&s.slow&&!s.conf){s.conf=true;return[s,'Progression lente : confirme ce palier une fois de plus.']}
+    s.conf=false;let x='';
+    if(rpe>=8){if(s.h8){s.h8=0;if(!s.lvl){s.lvl=1;s.rx=30;x=' Deux RPE 8 de suite : repos +30 s.'}else if(s.lvl==1){s.lvl=2;s.slow=true;x=' Encore deux RPE 8 de suite : progression plus lente.'}}else s.h8=1}else s.h8=0;
+    if(s.w==11){Object.assign(s,{w:0,lvl:0,rx:0,slow:false,cyc:s.cyc+1,off:e.kind=='pdc'?0:R(.8*L-e.rows[0][0])});return[s,'Les 12 semaines sont finies : nouveau cycle à 80 %.']}
+    if(skip){s.w=Math.min(11,s.w+2);return[s,'Trop facile : tu sautes une semaine.']}
+    s.w++;return[s,(d>=1?'RPE un peu haut mais correct':'RPE dans la cible')+' : tu avances d’une semaine.'+x]}
   if(e.kind!='pdc')s.L=L;
   if(!rpe)return[s,'RPE non noté : je garde les mêmes reps.'];
   if(rpe>=9){
-    s.stall++;
-    if(s.stall==1)return[s,'RPE 9 ou plus : mêmes reps, même charge.'];
-    s.lvl++;
-    if(s.lvl==1)return[s,'Encore RPE 9 : mêmes reps, repos +30 s.'];
-    if(s.lvl==2){s.sets=2;return[s,'Toujours RPE 9 : une série en moins.']}
+    s.lvl++;s.h8=0;
+    if(s.lvl==1){s.rx=30;return[s,'RPE 9 ou plus : mêmes reps, repos +30 s.']}
+    if(s.lvl==2){s.rx=60;return[s,'Encore RPE 9 : mêmes reps, encore 30 s de repos en plus.']}
+    if(s.lvl==3){s.sets=2;return[s,'Toujours RPE 9 : une série en moins.']}
     if(e.kind=='pdc')s.r=Math.max(5,Math.round(s.r*.8));
-    else{let n=snap(e.kind,L*.85);if(e.kind=='db'&&n>=L)n=DB[Math.max(0,DB.indexOf(n)-1)];s.L=n;s.r=e.re}
-    s.lvl=0;s.stall=0;s.sets=3;return[s,'Recyclage : plus léger, et tu remontes.']}
-  s.stall=0;
-  if(miss)return[s,'Reps ou séries incomplètes : on garde les mêmes reps.'];
+    else{let n=snap(e.kind,L*.8);if(e.kind=='db'&&n>=L)n=DB[Math.max(0,DB.indexOf(n)-1)];s.L=n;s.r=e.re}
+    Object.assign(s,{lvl:0,rx:0,sets:3});return[s,'Tout a été modulé : recyclage à -20 %.']}
+  if(miss){s.h8=0;return[s,'Reps ou séries incomplètes : on garde les mêmes reps.']}
+  let y='';if(rpe>=8){if(s.h8){s.h8=0;if(!s.lvl){s.lvl=1;s.rx=30;y=' Deux RPE 8 de suite : repos +30 s.'}}else s.h8=1}else s.h8=0;
   const b=Math.min(...done);
-  if(b>=e.hi){s.L=e.kind=='db'?(DB.find(x=>x>L)||L):R(L+e.d);s.r=e.re;return[s,'Haut de la fourchette atteint : tu montes la charge.']}
+  if(b>=e.hi){s.L=e.kind=='db'?(DB.find(x=>x>L)||L):R(L+e.d);s.r=e.re;return[s,'Haut de la fourchette atteint : tu montes la charge.'+y]}
   const k=rpe<=6?2:1;s.r=Math.min(e.hi,b+k);
-  return[s,k==2?'Facile : +2 reps.':'Bien : +1 rep.']}
+  return[s,(k==2?'Facile : +2 reps.':'Bien : +1 rep.')+y]}
 function at(e,k){let s=init(e);if(e.t=='poly'){s.w=k;return s}for(let i=0;i<k;i++){const p=presc(e,s);s=step(e,s,{load:p.load,sets:Array(p.sets).fill(p.reps),rpe:8})[0]}return s}
-function fromAdj(e,a){const s=init(e);if(e.t=='poly'){s.w=Math.min(11,Math.max(0,a.w||0));s.off=R((a.load??e.rows[s.w][0])-e.rows[s.w][0])}else{s.L=a.load??e.L;s.r=a.r||e.r}return s}
+function fromAdj(e,a){const s=init(e);if(e.t=='poly'){s.w=Math.min(11,Math.max(0,a.w||0));s.off=R((a.load??e.rows[s.w][0])-e.rows[s.w][0])}else{s.L=a.load??e.L;s.r=a.r||e.r}s.lvl=Math.min(3,a.lvl||0);s.rx=30*Math.min(2,s.lvl);return s}
 function replay(e,ses,adj,until=Infinity){let s=init(e),a=adj?.[e.id];if(a&&a.at>=until)a=null;const h=[];const use=t=>{if(a&&t>a.at){s=fromAdj(e,a);a=null}};for(const x of ses){use(x.at);const g=x.ex[e.id];if(!g)continue;if(x.imp){h.push({x,g,why:'Séance importée.'});continue}if(x.light){h.push({x,g,why:'Semaine légère : ne compte pas.'});continue}const p=presc(e,s),[n,why]=step(e,s,g);h.push({x,g,p,why});s=n}use(Infinity);return{s,h}}
 /*END*/
 const $=q=>document.querySelector(q),esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -176,7 +178,7 @@ const dfr=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toL
 function clean(x){
   if(!x||typeof x!='object'||!/^[\w-]{1,40}$/.test(x.id))return null;
   const o={id:x.id,mod:+x.mod||0};if(x.del){o.del=true;return o}
-  if(x.id=='adj'){o.adj={};for(const e of EX){const a=x.adj?.[e.id];if(a)o.adj[e.id]={w:Math.round(num(a.w)||0),load:num(a.load),r:Math.round(num(a.r)||0),at:+a.at||0}}return o}
+  if(x.id=='adj'){o.adj={};for(const e of EX){const a=x.adj?.[e.id];if(a)o.adj[e.id]={w:Math.round(num(a.w)||0),load:num(a.load),r:Math.round(num(a.r)||0),lvl:Math.round(num(a.lvl)||0),at:+a.at||0}}return o}
   if(!DAYS[x.day]||!/^\d{4}-\d\d-\d\d$/.test(x.date))return null;
   Object.assign(o,{day:x.day,date:x.date,at:+x.at||0,light:!!x.light,...(x.imp?{imp:true}:{}),form:['bien','fatigue','ko'].includes(x.form)?x.form:'',ex:{}});
   for(const e of EX){const g=x.ex?.[e.id];if(!g)continue;const sets=(Array.isArray(g.sets)?g.sets:[]).slice(0,8).map(v=>num(v)||0);if(sets.some(v=>v))o.ex[e.id]={load:g.load==null?null:num(g.load),sets,rpe:num(g.rpe)||null}}
@@ -222,24 +224,31 @@ function head(){
   $('#days').innerHTML=order.map(d=>`<button data-day="${d}" aria-pressed="${d==day}">${DAYS[d]}</button>`).join('');
   $('#ttl').textContent=tab=='seance'?DAYS[day]:tab=='exos'?'Mes exos':tab=='pos'?'Où j’en suis':'Historique';
   const L=dayEx(day),k=L.filter(e=>did(draft.ex[e.id])).length;
-  $('#sub').textContent=tab!='seance'?`${sessions().length} séance${sessions().length>1?'s':''} enregistrée${sessions().length>1?'s':''}`:edit?`Tu modifies la séance du ${dfr(edit.date)}`:`${k} exo${k>1?'s':''} sur ${L.length}${light?' · semaine légère':''}`;
+  $('#sub').textContent=tab!='seance'?`${sessions().length} séance${sessions().length>1?'s':''} enregistrée${sessions().length>1?'s':''}`:edit?`Tu modifies la séance du ${dfr(edit.date)}`:`${k} exo${k>1?'s':''} sur ${L.length} · 3 à 5 min entre deux exos${light?' · semaine légère':''}`;
   $('#days').hidden=tab!='seance'||!!edit;$('#bar').style.display=tab=='seance'?'':'none';
   $('#nav').innerHTML=[['seance','Séance'],['exos','Exos'],['histo','Historique']].map(([k,t])=>`<button data-tab="${k}" aria-pressed="${k==tab}">${t}</button>`).join('');
   drawBar()}
 const RP=[5,6,6.5,7,7.5,8,8.5,9,9.5,10];
 function nextHtml(e,s){
   const g=draft.ex[e.id];
-  if(isLight())return`<p class="mut sm">Semaine légère : arrête-toi à RPE 6. Ta progression reprendra où elle en était.</p>`;
+  if(isLight())return`<p class="mut sm">Semaine légère : ça doit rester facile. Ta progression reprendra où elle en était.</p>`;
   if(!did(g)||!g.rpe)return`<p class="mut sm">Remplis tes reps et ton RPE pour voir la prochaine séance.</p>`;
   const[n,why]=step(e,s,g),p=presc(e,n);
   return`<p class="mut sm">Prochaine fois</p><b>${goal(e,p)}</b><p class="sm">${why} Repos ${mmss(p.rest)}.</p>`}
 const tired=x=>{const v=Object.values(x.ex).filter(g=>g.rpe);return v.length>0&&v.filter(g=>g.rpe>=9).length*2>=v.length};
 function alertHtml(){
   if(edit)return'';
-  if(light)return`<div class="warn"><b>Semaine légère en cours.</b> 2 séries par exo, RPE 6 maximum.<br><button data-light="0">Reprendre normalement</button></div>`;
+  if(light)return`<div class="warn"><b>Semaine légère en cours.</b> Charges à -30 %, mêmes séries et mêmes reps.<br><button data-light="0">Reprendre normalement</button></div>`;
   const[a,b]=sessions().slice(-2).reverse();if(!a)return'';
+  const gap=gapDays();if(gap>=12&&(all.get('adj')?.mod||0)<Date.now()-3*864e5)return`<div class="warn"><b>${gap} jours sans séance.</b> ${gap<19?'Après deux semaines d’arrêt, reprends tes séances d’il y a un mois.':gap<28?'Après trois semaines d’arrêt, reprends six semaines en arrière.':'Après un long arrêt, repars sur un nouveau cycle à -20 %.'}<br><button data-back="1">Adapter mon programme</button></div>`;
   const why=a.form=='ko'?'Tu as noté KO à ta dernière séance.':b&&a.form=='fatigue'&&b.form=='fatigue'?'Deux séances de suite où tu es fatigué.':b&&tired(a)&&tired(b)?'Deux séances de suite à RPE 9 ou plus.':'';
   return why?`<div class="warn"><b>${why}</b> Prends 2-3 jours de repos. Si ça ne suffit pas, fais une semaine légère.<br><button data-light="1">Lancer une semaine légère</button></div>`:''}
+const gapDays=()=>{const a=sessions().at(-1);if(!a)return 0;const t=s=>{const[y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)};return Math.round((t(today())-t(a.date))/864e5)};
+function goBack(){const g=gapDays(),k=g<19?4:g<28?6:0,now=Date.now(),adj={};
+  for(const e of EX){const s=replay(e,sessions(),adjs()).s;
+    if(e.t=='poly'){const w=k?Math.max(0,s.w-k):0,L=e.rows[s.w][0]+s.off;adj[e.id]={w,load:k?snap(e.kind,e.rows[w][0]+s.off):snap(e.kind,L*.8),r:0,lvl:0,at:now}}
+    else adj[e.id]={w:0,load:s.L==null?null:k?s.L:snap(e.kind,s.L*.8),r:k?Math.max(Math.min(e.re,s.r),s.r-k):e.re,lvl:0,at:now}}
+  put(clean({id:'adj',mod:now,adj}));order.forEach(d=>ls.set('draft.'+d,null));go(day)}
 let ST={};
 function seance(){
   if(after){const d=after;$('#main').innerHTML=`<div class="card"><h2>Séance enregistrée</h2><p class="mut">Ton prochain ${DAYS[d]} :</p>${EX.filter(e=>e.day==d).map(e=>`<div class="log"><b>${e.name}</b><br>${goal(e,presc(e,replay(e,sessions(),adjs()).s))}</div>`).join('')}<button class="main" data-go="1">Voir la suite : ${DAYS[nextDay()]}</button></div>`;return}
@@ -312,7 +321,8 @@ function save(){
   render();scrollTo(0,0)}
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('button');if(!b)return;const d=b.dataset,card=b.closest('[data-ex]');
-  if('swap'in d){delete draft.ex[card.dataset.ex];swap=!swap;saveDraft();const y=scrollY;render();scrollTo(0,y)}
+  if(d.back){goBack();scrollTo(0,0)}
+  else if('swap'in d){delete draft.ex[card.dataset.ex];swap=!swap;saveDraft();const y=scrollY;render();scrollTo(0,y)}
   else if(d.pos){tab='pos';edit=null;after=null;render();scrollTo(0,0)}
   else if(b.id=='posok')posSave();
   else if(d.tab){tab=d.tab;del=null;if(edit||after){edit=null;after=null;day=nextDay();loadDraft()}render();scrollTo(0,0)}
