@@ -33,7 +33,7 @@ main{padding-top:16px}
 .card h3{font-size:25px}
 .goal{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;margin:6px 0 12px}
 .goal .num{font-size:34px;color:var(--txt)}
-.plates{display:flex;align-items:center;gap:10px;margin:-4px 0 12px}.plates svg{flex:none}
+.warm{margin:-4px 0 12px}.plates{display:flex;align-items:center;gap:10px;margin:-4px 0 12px}.plates svg{flex:none}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 label,.lab{display:block;font-size:14px;color:var(--mut);margin:12px 0 5px}
 input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:46px;padding:0 10px;font-size:17px;width:100%}
@@ -207,6 +207,13 @@ const other=e=>{const o=ALT[e.id];if(!o||did(draft?.ex[e.id]))return false;if(di
 const dayEx=d=>EX.filter(e=>e.day==d&&!(tab=='seance'&&d==day&&other(e)));
 const did=g=>g&&g.sets.some(v=>v>0);
 
+/* montée en charge : 20 % x12, 50 % x8, 70 % x6, 90 % x2 sur le premier exo d'un groupe, une série de transition ensuite */
+const WARM={tirage:2,dc:2,rowinc:1,hack:2,presse:2,rowass:2,dm:1,sdt:2,dips:3,sissy:3};
+function warm(e,p){const k=WARM[e.id];if(!k||isLight())return'';
+  if(k==3)return`<p class="sm warm"><b>Échauffement :</b> 1 ou 2 séries faciles au poids du corps, loin de l’échec</p>`;
+  const W=k==1?[[.7,7]]:[...(e.kind=='bar'?[[0,12]]:[]),[.5,8],[.7,6],[.9,2]],out=[];let last=-1;
+  for(const[f,n]of W){const x=f?snap(e.kind,p.load*f):20;if(x<=last||x>=p.load)continue;last=x;out.push(`${n} × ${fr(Math.round(x*2)/2==x||e.kind!='mach'?x:Math.round(x))} kg`)}
+  return out.length?`<p class="sm warm"><b>Échauffement :</b> ${out.join(' · ')}</p>`:''}
 function plates(load){const s=SIDES.get(R((load-20)/2));if(!s)return'';
   const H=[56,48,38,30,24],C=['#1d4c9e','#1c7547','#e9e9e4','#c4212c','#8a8d91'],list=[];s.n.forEach((k,i)=>{for(;k--;)list.push(i)});
   let x=26,g='';for(const i of list){g+=`<rect x="${x}" y="${30-H[i]/2}" width="9" height="${H[i]}" rx="2" fill="${C[i]}" stroke="#17181a" stroke-opacity=".5"/>`;x+=11}
@@ -257,7 +264,7 @@ function seance(){
     const{s,h}=replay(e,bf,adjs(),edit?edit.at:Infinity),p=presc(e,s,isLight()),g=draft.ex[e.id]||{},l=h.at(-1);ST[e.id]={s,p};
     return`<section class="card" data-ex="${e.id}"><h3>${e.name}</h3>
 <div class="goal"><span class="num">${goal(e,p)}</span><span class="mut">${e.t=='poly'?(isLight()?'':`S${s.w+1} · `)+`RPE visé ${fr(p.rpe)}`:p.rpe?'RPE 6 max':'RPE sous 9'}</span></div>
-${ALT[e.id]&&!edit?`<p class="mut sm" style="margin:-6px 0 12px">Une séance sur deux, en alternance. <button data-swap style="min-height:36px;margin-top:4px">Faire ${ALT[e.id]=='hack'?'le hack squat':'la presse'} à la place</button></p>`:''}<div class="pl">${e.kind=='bar'?plates(g.load??p.load):''}</div>
+${ALT[e.id]&&!edit?`<p class="mut sm" style="margin:-6px 0 12px">Une séance sur deux, en alternance. <button data-swap style="min-height:36px;margin-top:4px">Faire ${ALT[e.id]=='hack'?'le hack squat':'la presse'} à la place</button></p>`:''}${warm(e,p)}<div class="pl">${e.kind=='bar'?plates(g.load??p.load):''}</div>
 ${l?`<p class="mut sm">Dernière fois : ${kg(e,l.g.load??0)}, ${l.g.sets.filter(Boolean).join('/')} reps${l.g.rpe?', RPE '+fr(l.g.rpe):''}</p>`:''}
 <label for="l-${e.id}">${e.kind=='pdc'?'Lest (kg)':'Charge (kg)'}</label>
 <div class="step"><button data-inc="-1" aria-label="Moins lourd">−</button><input id="l-${e.id}" data-load inputmode="decimal" value="${fr(g.load??p.load)}"><button data-inc="1" aria-label="Plus lourd">+</button></div>
