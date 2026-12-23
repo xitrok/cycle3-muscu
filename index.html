@@ -118,7 +118,8 @@ const PL=[20,10,5,2.5,1.3],SIDES=(()=>{const m=new Map();for(let a=0;a<7;a++)for
 const near=(list,x)=>list.reduce((a,b)=>Math.abs(b-x)<Math.abs(a-x)?b:a);
 const DB=[1,2,3,4,5,6,7,8,9,10,...Array.from({length:20},(_,i)=>12+2*i)];
 const BARS=[...SIDES.keys()].map(w=>R(20+2*w));
-const snap=(k,x)=>{x=Math.max(0,R(x));return k=='db'?near(DB,x):k=='bar'?near(BARS,x):x};
+const nPl=x=>SIDES.get(R((x-20)/2))?.q??99,simple=x=>{const c=BARS.filter(y=>Math.abs(y-x)<=.5);return c.length?c.sort((a,b)=>nPl(a)-nPl(b)||Math.abs(a-x)-Math.abs(b-x))[0]:near(BARS,x)};
+const snap=(k,x)=>{x=Math.max(0,R(x));return k=='db'?near(DB,x):k=='bar'?simple(x):x};
 const init=e=>e.t=='poly'?{w:0,off:0,lvl:0,rx:0,h8:0,slow:false,conf:false,x:0,xt:0}:e.t=='micro'?{L:e.L,r:10,k:0,lvl:0,rx:0,h8:0}:{L:e.L,r:e.r,sets:e.sets||3,lvl:0,rx:0,h8:0};
 const up=L=>BARS.filter(x=>x>=L+2.4).sort((a,b)=>a-b)[0]||L,down=L=>BARS.filter(x=>x<=L-2.4).sort((a,b)=>b-a)[0]||20;
 function presc(e,s,light){
@@ -131,19 +132,21 @@ function presc(e,s,light){
 /* log {load,sets:[],rpe} -> [état suivant, raison] */
 function step(e,s0,g){
   const s={...s0},p=presc(e,s0),L=g.load==null?p.load:g.load,done=g.sets.filter(x=>x>0),rpe=g.rpe;
-  const miss=done.length<p.sets||done.some(x=>x<p.reps);
+  const miss=done.length<p.sets||done.some(x=>x<p.reps),again=miss&&!!s0.ms;
+  if(rpe)s.ms=miss&&rpe<9&&!again?1:0;
+  const T=again&&rpe<9?'Deux fois de suite sans tout valider : ':'RPE 9 ou plus : ';
   if(e.t=='poly'){
     s.off=R(s.off+L-p.load);
     if(!rpe)return[s,'RPE non noté : je garde la même séance.'];
     const d=rpe-p.rpe;
     const skip=rpe<=6&&d<0;
-    if(rpe>=9||rpe>=8&&d>=1){
+    if(rpe>=9||again||rpe>=8&&d>=1){
       s.lvl++;if(s.lvl==3&&e.rows[s.w][1]<=3)s.lvl=4;if(s.lvl==4&&e.rows[s.w][2]<=6)s.lvl=5;s.conf=false;s.h8=0;if(s.lvl==1)s.rx=rpe>=9?60:30;
       if(s.lvl>=5){Object.assign(s,{w:0,x:0,xt:0,lvl:0,rx:0,slow:false,off:e.kind=='pdc'?0:R(.8*L-e.rows[0][0])});return[s,e.kind=='pdc'?'Tout a été modulé : recyclage, tu repars au poids du corps.':'Tout a été modulé : recyclage, tu repars à -20 %.']}
       if(s.lvl==2)s.slow=true;
-      return[s,'RPE trop haut, même charge. '+['',`Repos +${s.rx==60?'1 min':'30 s'}.`,'Progression plus lente : chaque palier se valide deux fois.','Une série en moins.','Deux reps en moins.'][s.lvl]]}
+      return[s,(again&&rpe<9?'Deux fois de suite sans tout valider, même charge. ':'RPE trop haut, même charge. ')+['',`Repos +${s.rx==60?'1 min':'30 s'}.`,'Progression plus lente : chaque palier se valide deux fois.','Une série en moins.','Deux reps en moins.'][s.lvl]]}
     if(miss)return[s,'Reps ou séries incomplètes : on refait la même séance.'];
-    if(!skip&&s.slow&&!s.conf){s.conf=true;return[s,'Progression lente : confirme ce palier une fois de plus.']}
+    if(!skip&&s.slow&&!s.conf&&!(s.w==11&&(e.kind=='bar'||e.kind=='pdc'))){s.conf=true;return[s,'Progression lente : confirme ce palier une fois de plus.']}
     s.conf=false;let x='';
     if(rpe>=8){if(s.h8){s.h8=0;if(!s.lvl){s.lvl=1;s.rx=30;x=' Deux RPE 8 de suite : repos +30 s.'}else if(s.lvl==1){s.lvl=2;s.slow=true;x=' Encore deux RPE 8 de suite : progression plus lente.'}}else s.h8=1}else s.h8=0;
     if(s.w==11){ /* après S12 : le cycle continue tant que ça passe */
@@ -155,29 +158,30 @@ function step(e,s0,g){
     s.w++;return[s,(d>=1?'RPE un peu haut mais correct':'RPE dans la cible')+' : tu avances d’une semaine.'+x]}
   if(e.t=='micro'){
     s.L=L;if(!rpe)return[s,'RPE non noté : je garde la même séance.'];
-    if(rpe>=9){s.lvl++;s.h8=0;if(s.lvl==1){s.rx=30;return[s,'RPE 9 ou plus : mêmes charges, repos +30 s.']}
-      if(s.lvl==2){s.rx=60;return[s,'Encore RPE 9 : mêmes charges, encore 30 s de repos en plus.']}
-      if(s.lvl==3)return[s,'Toujours RPE 9 : une série en moins.'];
-      if(s.lvl==4)return[s,'Toujours RPE 9 : tu passes à 8 reps.'];
+    if(rpe>=9||again){s.lvl++;s.h8=0;if(s.lvl==1){s.rx=30;return[s,T+'mêmes charges, repos +30 s.']}
+      if(s.lvl==2){s.rx=60;return[s,T+'mêmes charges, encore 30 s de repos en plus.']}
+      if(s.lvl==3)s.k=Math.min(s.k,3);if(s.lvl==3)return[s,T+'une série en moins.'];
+      if(s.lvl==4)return[s,T+'tu passes à 8 reps.'];
       Object.assign(s,{L:snap('bar',L*.8),k:0,lvl:0,rx:0});return[s,'Tout a été modulé : recyclage à -20 %.']}
     if(miss)return[s,'Reps ou séries incomplètes : on refait la même séance.'];
     let x='';if(rpe>=8){if(s.h8){s.h8=0;if(!s.lvl){s.lvl=1;s.rx=30;x=' Deux RPE 8 de suite : repos +30 s.'}}else s.h8=1}else s.h8=0;
     s.k+=rpe<=6?2:1;while(s.k>p.sets){s.k-=p.sets;s.L=up(s.L)}
     return[s,(rpe<=6?'Facile : deux séries de plus passent au poids du dessus.':'Bien : une série de plus passe au poids du dessus.')+x]}
-  if(e.kind!='pdc')s.L=L;
+  if(e.kind!='pdc'){if(Math.abs(L-p.load)>.05&&done.length)s.r=Math.max(1,Math.min(...done,e.hi)),s.ms=0;s.L=L}
   if(!rpe)return[s,'RPE non noté : je garde les mêmes reps.'];
-  if(rpe>=9){
+  if(rpe>=9||again&&Math.abs(L-p.load)<=.05){
     s.lvl++;s.h8=0;
-    if(s.lvl==1){s.rx=30;return[s,'RPE 9 ou plus : mêmes reps, repos +30 s.']}
-    if(s.lvl==2){s.rx=60;return[s,'Encore RPE 9 : mêmes reps, encore 30 s de repos en plus.']}
-    if(s.lvl==3){s.sets=(e.sets||3)-1;return[s,'Toujours RPE 9 : une série en moins.']}
+    if(s.lvl==1){s.rx=30;return[s,T+'mêmes reps, repos +30 s.']}
+    if(s.lvl==2){s.rx=60;return[s,T+'mêmes reps, encore 30 s de repos en plus.']}
+    if(s.lvl==3){s.sets=(e.sets||3)-1;return[s,T+'une série en moins.']}
     if(e.kind=='pdc')s.r=Math.max(5,Math.round(s.r*.8));
     else{let n=snap(e.kind,L*.8);if(e.kind=='db'&&n>=L)n=DB[Math.max(0,DB.indexOf(n)-1)];s.L=n;s.r=e.re}
     Object.assign(s,{lvl:0,rx:0,sets:e.sets||3});return[s,'Tout a été modulé : recyclage à -20 %.']}
-  if(miss){s.h8=0;return[s,'Reps ou séries incomplètes : on garde les mêmes reps.']}
+  const chg=e.kind!='pdc'&&Math.abs(L-p.load)>.05&&done.length>=p.sets;
+  if(miss&&!chg){s.h8=0;return[s,'Reps ou séries incomplètes : on garde les mêmes reps.']}
   let y='';if(rpe>=8){if(s.h8){s.h8=0;if(!s.lvl){s.lvl=1;s.rx=30;y=' Deux RPE 8 de suite : repos +30 s.'}}else s.h8=1}else s.h8=0;
   const b=Math.min(...done);
-  if(b>=e.hi){s.L=e.kind=='db'?(DB.find(x=>x>L)||L):R(L+e.d);s.r=e.re;return[s,'Haut de la fourchette atteint : tu montes la charge.'+y]}
+  if(b>=e.hi){s.L=e.kind=='db'?(DB.find(x=>x>L)||L):R(L+e.d);s.r=e.re;Object.assign(s,{lvl:0,rx:0,h8:0,sets:e.sets||3});return[s,'Haut de la fourchette atteint : tu montes la charge.']}
   const k=rpe<=6?2:1;s.r=Math.min(e.hi,b+k);
   return[s,(k==2?'Facile : +2 reps.':'Bien : +1 rep.')+y]}
 function at(e,k){let s=init(e);if(e.t=='poly'){s.w=k;return s}for(let i=0;i<k;i++){const p=presc(e,s);s=step(e,s,{load:p.load,sets:Array(p.sets).fill(p.reps),rpe:8})[0]}return s}
@@ -196,7 +200,7 @@ const dfr=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toL
 function clean(x){
   if(!x||typeof x!='object'||!/^[\w-]{1,40}$/.test(x.id))return null;
   const o={id:x.id,mod:+x.mod||0};if(x.del){o.del=true;return o}
-  if(x.id=='adj'){o.adj={};for(const e of EX){const a=x.adj?.[e.id];if(a)o.adj[e.id]={w:Math.round(num(a.w)||0),load:num(a.load),r:Math.round(num(a.r)||0),lvl:Math.round(num(a.lvl)||0),at:+a.at||0}}return o}
+  if(x.id=='adj'){o.adj={};if(+x.back)o.back=+x.back;for(const e of EX){const a=x.adj?.[e.id];if(a)o.adj[e.id]={w:Math.round(num(a.w)||0),load:num(a.load),r:Math.round(num(a.r)||0),lvl:Math.round(num(a.lvl)||0),at:+a.at||0}}return o}
   if(!DAYS[x.day]||!/^\d{4}-\d\d-\d\d$/.test(x.date))return null;
   Object.assign(o,{day:x.day,date:x.date,at:+x.at||0,light:!!x.light,...(x.imp?{imp:true}:{}),form:['bien','fatigue','ko'].includes(x.form)?x.form:'',ex:{}});
   for(const e of EX){const g=x.ex?.[e.id];if(!g)continue;const sets=(Array.isArray(g.sets)?g.sets:[]).slice(0,8).map(v=>num(v)||0);if(sets.some(v=>v))o.ex[e.id]={load:g.load==null?null:num(g.load),sets,rpe:num(g.rpe)||null,...(num(g.h)?{h:Math.min(5,Math.round(num(g.h)))}:{})}}
@@ -219,7 +223,8 @@ const isLight=()=>edit?edit.light:light;
 const empty=()=>({form:'',ex:{}});
 function loadDraft(){draft=edit?{form:edit.form,date:edit.date,ex:structuredClone(edit.ex)}:ls.get('draft.'+day,null)||empty();draft.ex??={}}
 const saveDraft=()=>{if(!edit)ls.set('draft.'+day,draft)};
-let swap=false;
+let swap=false,wait=!!window.claude?.use;
+const loaded=()=>{if(!wait)return;wait=false;if(tab=='seance'&&!edit&&!after&&!Object.values(draft.ex).some(did)&&!document.activeElement?.matches('input'))render();else $('#wait')?.remove()};
 const lastAt=id=>sessions().filter(x=>x.ex[id]).at(-1)?.at||0;
 const other=e=>{const o=ALT[e.id];if(!o||did(draft?.ex[e.id]))return false;if(did(draft?.ex[o])||edit)return true;const a=lastAt(e.id),b=lastAt(o),due=a==b?e.id=='presse':a<b;return due==swap};
 const dayEx=d=>EX.filter(e=>e.day==d&&!(tab=='seance'&&d==day&&other(e)));
@@ -265,7 +270,7 @@ function alertHtml(){
   if(edit)return'';
   if(light)return`<div class="warn"><b>Semaine légère en cours.</b> Charges à -30 %, mêmes séries et mêmes reps.<br><button data-light="0">Reprendre normalement</button></div>`;
   const[a,b]=sessions().slice(-2).reverse();if(!a)return'';
-  const gap=gapDays();if(gap>=12&&(all.get('adj')?.mod||0)<Date.now()-3*864e5)return`<div class="warn"><b>${gap} jours sans séance.</b> ${gap<19?'Après deux semaines d’arrêt, reprends tes séances d’il y a un mois.':gap<28?'Après trois semaines d’arrêt, reprends six semaines en arrière.':'Après un long arrêt, repars sur un nouveau cycle à -20 %.'}<br><button data-back="1">Adapter mon programme</button></div>`;
+  const gap=gapDays();if(gap>=12&&(all.get('adj')?.back||0)<a.at)return`<div class="warn"><b>${gap} jours sans séance.</b> ${gap<19?'Après deux semaines d’arrêt, reprends tes séances d’il y a un mois.':gap<28?'Après trois semaines d’arrêt, reprends six semaines en arrière.':'Après un long arrêt, repars sur un nouveau cycle à -20 %.'}<br><button data-back="1">Adapter mon programme</button></div>`;
   const why=a.form=='ko'?'Tu as noté KO à ta dernière séance.':b&&a.form=='fatigue'&&b.form=='fatigue'?'Deux séances de suite où tu es fatigué.':b&&tired(a)&&tired(b)?'Deux séances de suite à RPE 9 ou plus.':'';
   return why?`<div class="warn"><b>${why}</b> Prends 2-3 jours de repos. Si ça ne suffit pas, fais une semaine légère.<br><button data-light="1">Lancer une semaine légère</button></div>`:''}
 const gapDays=()=>{const a=sessions().at(-1);if(!a)return 0;const t=s=>{const[y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)};return Math.round((t(today())-t(a.date))/864e5)};
@@ -274,7 +279,7 @@ function goBack(){const g=gapDays(),k=g<19?4:g<28?6:0,now=Date.now(),adj={};
     if(e.t=='poly'){const w=k?Math.min(11,Math.max(0,s.w+s.x-k)):0,L=e.rows[s.w][0]+s.off,of=s.off-s.xt;adj[e.id]={w,load:k?snap(e.kind,e.rows[w][0]+of):snap(e.kind,L*.8),r:0,lvl:0,at:now}}
     else if(e.t=='micro')adj[e.id]={w:0,load:k==4?down(s.L):k?down(down(s.L)):snap('bar',s.L*.8),r:10,lvl:0,at:now};
     else adj[e.id]={w:0,load:s.L==null?null:k?s.L:snap(e.kind,s.L*.8),r:k?Math.max(Math.min(e.re,s.r),s.r-k):e.re,lvl:0,at:now}}
-  put(clean({id:'adj',mod:now,adj}));order.forEach(d=>ls.set('draft.'+d,null));go(day)}
+  put(clean({id:'adj',mod:now,back:now,adj}));order.forEach(d=>ls.set('draft.'+d,null));go(day)}
 const RPX=['butter','latA','pupitre','curlinc','triceps','tripoulie','oiseau'];
 const rpHtml=(e,p)=>RPX.includes(e.id)&&p.reps>=15&&!isLight()?`<p class="sm warm"><b>Rest-pause si besoin :</b> à partir de la 2e série, première pause après ${Math.floor(p.reps/2)+1} reps, 3 grandes respirations maximum, sans lâcher la charge.</p>`:'';
 const pl2=(L,p)=>{const h=p.heavy;return(h?`<p class="sm">Série${h.n>1?'s':''} à ${fr(up(L))} kg</p>`+plates(up(L)):'')+(!h||h.n<p.sets?(h?`<p class="sm">Puis à ${fr(L)} kg</p>`:'')+plates(L):'')};
@@ -282,7 +287,7 @@ let ST={};
 function seance(){
   if(after){const d=after;$('#main').innerHTML=`<div class="card"><h2>Séance enregistrée</h2><p class="mut">Ton prochain ${DAYS[d]} :</p>${EX.filter(e=>e.day==d).map(e=>`<div class="log"><b>${e.name}</b><br>${goal(e,presc(e,replay(e,sessions(),adjs()).s))}</div>`).join('')}<button class="main" data-go="1">Voir la suite : ${DAYS[nextDay()]}</button></div>`;return}
   const L=dayEx(day),bf=before();ST={};
-  $('#main').innerHTML=alertHtml()+(!edit&&!sessions().length&&!all.has('adj')?`<div class="card"><h3>Cycle déjà commencé ?</h3><p style="margin:6px 0">Indique où tu en es sur chaque exo, l’app repartira de là.</p><button class="main" data-pos="1">Indiquer où j’en suis</button></div>`:'')+L.map(e=>{
+  $('#main').innerHTML=(wait&&!sessions().length?'<div class="warn" id="wait"><b>Chargement de tes séances…</b> Attends quelques secondes avant de commencer.</div>':'')+alertHtml()+(!wait&&!edit&&!sessions().length&&!all.has('adj')?`<div class="card"><h3>Cycle déjà commencé ?</h3><p style="margin:6px 0">Indique où tu en es sur chaque exo, l’app repartira de là.</p><button class="main" data-pos="1">Indiquer où j’en suis</button></div>`:'')+L.map(e=>{
     const{s,h}=replay(e,bf,adjs(),edit?edit.at:Infinity),p=presc(e,s,isLight()),g=draft.ex[e.id]||{},l=h.at(-1);ST[e.id]={s,p};
     return`<section class="card" data-ex="${e.id}"><h3>${e.name}</h3>
 <div class="goal"><span class="num">${goal(e,p)}</span><span class="mut">${e.t=='poly'?(isLight()?'':`S${s.w+1+s.x} · `)+`RPE visé ${fr(p.rpe)}`:p.rpe?'RPE 6 max':'RPE sous 9'}</span></div>
@@ -325,7 +330,7 @@ const pv=c=>[c.querySelector('[data-w]')?.value??'',c.querySelector('[data-l]').
 function posFill(c,s){const e=EX.find(x=>x.id==c.dataset.p);c.querySelector('[data-l]').value=fr(presc(e,s).load);if(e.t=='poly')c.querySelector('[data-w]').value=s.w;else c.querySelector('[data-r]').value=s.r}
 function posSave(){const now=Date.now(),adj={...adjs()};
   document.querySelectorAll('[data-p]').forEach(c=>{const v=pv(c);if(v.join('|')==c.dataset.was)return;adj[c.dataset.p]={w:num(v[0])||0,load:num(v[1]),r:num(v[2])||0,at:now}});
-  put(clean({id:'adj',mod:now,adj}));order.forEach(d=>ls.set('draft.'+d,null));tab='seance';go(nextDay());scrollTo(0,0)}
+  put(clean({id:'adj',mod:now,back:all.get('adj')?.back,adj}));order.forEach(d=>ls.set('draft.'+d,null));tab='seance';go(nextDay());scrollTo(0,0)}
 function render(){head();({seance,exos,histo,pos})[tab]()}
 function go(d){day=d;swap=false;edit=null;after=null;ask=false;loadDraft();render()}
 function live(card){const e=EX.find(x=>x.id==card.dataset.ex),{s}=ST[e.id],g=draft.ex[e.id];
@@ -343,8 +348,8 @@ function save(){
   if(!n){m.textContent='Note au moins un exercice avant d’enregistrer.';return}
   const no=EX.filter(e=>ex[e.id]&&!ex[e.id].rpe);
   if(no.length&&!isLight()&&!ask){ask=true;m.textContent='RPE manquant : '+no.map(e=>e.name).join(', ')+'. Sans RPE, l’exo ne progresse pas. Appuie encore pour enregistrer quand même.';return}
-  const now=Date.now(),x=clean({id:edit?.id||'s'+now.toString(36)+Math.random().toString(36).slice(2,6),mod:now,at:edit?.at||now,date:(edit&&draft.date)||today(),day,light:isLight(),form:draft.form,ex});
-  if(!put(x)&&!remote){m.textContent='Impossible d’enregistrer sur cet appareil : le stockage du navigateur est bloqué.';return}
+  const now=Date.now(),x=clean({id:edit?.id||'s'+now.toString(36)+Math.random().toString(36).slice(2,6),mod:now,at:edit?.at||now,date:(edit&&draft.date)||today(),day,light:isLight(),...(edit?.imp?{imp:true}:{}),form:draft.form,ex});
+  if(!put(x)&&!remote){all.delete(x.id);m.textContent='Impossible d’enregistrer sur cet appareil : le stockage du navigateur est bloqué.';return}
   ask=false;
   if(edit){edit=null;tab='histo';day=nextDay();loadDraft()}else{ls.set('draft.'+day,null);draft=empty();after=day}
   render();scrollTo(0,0)}
@@ -358,7 +363,7 @@ document.addEventListener('click',async ev=>{
   else if(d.day)go(d.day);
   else if(d.go){go(nextDay());scrollTo(0,0)}
   else if(d.light){light=d.light=='1';ls.set('light',light);render();scrollTo(0,0)}
-  else if(d.inc){const i=card.querySelector('[data-load]'),e=EX.find(x=>x.id==card.dataset.ex),v=num(i.value)||0,L=e.kind=='db'?DB:null;
+  else if(d.inc){const i=card.querySelector('[data-load]'),e=EX.find(x=>x.id==card.dataset.ex),v=num(i.value)||0,L=e.kind=='db'?DB:null;if(e.kind=='bar'){i.value=fr(d.inc>0?up(v):down(v));read(card);live(card);return}
     i.value=fr(L?(d.inc>0?L.find(x=>x>v)??v:[...L].reverse().find(x=>x<v)??v):Math.max(0,R(v+d.inc*e.step)));read(card);live(card)}
   else if('fill'in d){const p=ST[card.dataset.ex].p;card.querySelectorAll('[data-set]').forEach((i,k)=>{if(k<p.sets&&!i.value)i.value=p.reps});read(card);live(card)}
   else if(d.rest)timer(+d.rest);
@@ -381,17 +386,18 @@ document.addEventListener('change',ev=>{if(ev.target.id=='bkf'){ev.target.files[
 const barRO=new ResizeObserver(()=>draft&&drawBar());barRO.observe($('#bar'));
 go(nextDay());
 (async()=>{try{
-  if(!window.claude?.use)return;
-  const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);const id=await user?.id();if(!db||!id)return;
+  if(!window.claude?.use)return;setTimeout(loaded,10000);
+  const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);const id=await user?.id();if(!db||!id){loaded();return}
   const col=db.collection('data/users/'+id);let first=true;
   col.onSnapshot(sn=>{
     if(sn.metadata?.fromCache)return;
     const seen=new Map(sn.docs.map(d=>[d.id,d.data()])),ch=merge([...seen.values()]);
     if(first){first=false;remote=col;for(const x of all.values()){const r=seen.get(x.id);if(!r||(+r.mod||0)<x.mod)push(x)}}
+    if(wait){wait=false;$('#wait')?.remove()}
     if(ch&&!edit&&!after){const busy=Object.values(draft.ex).some(did)||document.activeElement?.matches('input,textarea');if(!busy&&tab!='pos'){day=nextDay();loadDraft();render()}else if(tab!='seance'&&tab!='pos'&&!document.activeElement?.matches('textarea'))render()}
     else if(tab=='histo'&&!document.activeElement?.matches('textarea'))render()
-  },()=>{saveState='La synchro n’est pas disponible. Tes données restent sur cet appareil.'})
-}catch{}})();
+  },()=>{saveState='La synchro n’est pas disponible. Tes données restent sur cet appareil.';loaded()})
+}catch{loaded()}})();
 }
 </script>
 <script>navigator.serviceWorker?.register('sw.js').catch(()=>{})</script>
