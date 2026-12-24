@@ -212,7 +212,7 @@ function clean(x){
   const o={id:x.id,mod:+x.mod||0};if(x.del){o.del=true;return o}
   if(x.id=='adj'){o.adj={};if(+x.back)o.back=+x.back;for(const e of EX){const a=x.adj?.[e.id];if(a)o.adj[e.id]={w:Math.round(num(a.w)||0),load:num(a.load),r:Math.round(num(a.r)||0),lvl:Math.round(num(a.lvl)||0),at:+a.at||0}}return o}
   if(!DAYS[x.day]||!/^\d{4}-\d\d-\d\d$/.test(x.date))return null;
-  Object.assign(o,{day:x.day,date:x.date,at:+x.at||0,light:!!x.light,...(x.imp?{imp:true}:{}),form:['bien','fatigue','ko'].includes(x.form)?x.form:'',ex:{}});
+  Object.assign(o,{day:x.day,date:x.date,at:+x.at||0,light:!!x.light,...(x.imp?{imp:true}:{}),...(typeof x.hu=='string'?{hu:x.hu.slice(0,40)}:{}),form:['bien','fatigue','ko'].includes(x.form)?x.form:'',ex:{}});
   for(const e of EX){const g=x.ex?.[e.id];if(!g)continue;const sets=(Array.isArray(g.sets)?g.sets:[]).slice(0,8).map(v=>num(v)||0);if(sets.some(v=>v))o.ex[e.id]={load:g.load==null?null:num(g.load),sets,rpe:num(g.rpe)||null,...(num(g.h)?{h:Math.min(5,Math.round(num(g.h)))}:{})}}
   return o}
 let all=new Map(),remote=null,saveState='';
@@ -242,11 +242,11 @@ const did=g=>g&&g.sets.some(v=>v>0);
 
 /* montée en charge : 20 % x12, 50 % x8, 70 % x6, 90 % x2 sur le premier exo d'un groupe, une série de transition ensuite */
 const WARM={tirage:2,dc:2,rowinc:1,hack:2,presse:2,rowass:2,dm:1,sdt:2,dips:3,sissy:3};
+function warmSets(e,p){const k=WARM[e.id];if(!k||k==3)return[];const W=k==1?[[.7,7]]:[...(e.kind=='bar'?[[0,12]]:[]),[.5,8],[.7,6],[.9,2]],out=[];let last=-1;
+  for(const[f,n]of W){const x=f?(ST_[e.id]?near(PILE[ST_[e.id]],p.load*f):snap(e,p.load*f,2.6)):20;if(x<=last||x>=p.load)continue;last=x;out.push([x,n])}return out}
 function warm(e,p){const k=WARM[e.id];if(!k||isLight())return'';
   if(k==3)return`<p class="sm warm"><b>Échauffement :</b> 1 ou 2 séries faciles au poids du corps, loin de l’échec</p>`;
-  const W=k==1?[[.7,7]]:[...(e.kind=='bar'?[[0,12]]:[]),[.5,8],[.7,6],[.9,2]],out=[];let last=-1;
-  for(const[f,n]of W){const x=f?(ST_[e.id]?near(PILE[ST_[e.id]],p.load*f):snap(e,p.load*f,2.6)):20;if(x<=last||x>=p.load)continue;last=x;out.push(`${n} × ${fr(x)} kg`)}
-  return out.length?`<p class="sm warm"><b>Échauffement :</b> ${out.join(' · ')}</p>`:''}
+  const o=warmSets(e,p);return o.length?`<p class="sm warm"><b>Échauffement :</b> ${o.map(([x,n])=>`${n} × ${fr(x)} kg`).join(' · ')}</p>`:''}
 function plates(e,load){
   if(ST_[e.id]){const g=gear(e).get(R(load));return g&&g.q?`<p class="sm" style="margin-bottom:12px">${fr(g.b)} kg sur la pile + ${[[g.x,'2,3'],[g.y,'1,1']].filter(v=>v[0]).map(v=>`${v[0]} petite${v[0]>1?'s':''} plaque${v[0]>1?'s':''} de ${v[1]} kg`).join(' + ')}</p>`:''}
   const M=e.kind=='bar'||e.id=='hack'||e.id=='presse'?gear(e):null,s=M?.get(R(load));if(!s)return'';
@@ -297,9 +297,9 @@ const rpHtml=(e,p)=>RPX.includes(e.id)&&p.reps>=15&&!isLight()?`<p class="sm war
 const pl2=(e,L,p)=>{const h=p.heavy;return(h?`<p class="sm">Série${h.n>1?'s':''} à ${fr(up(e,L))} kg</p>`+plates(e,up(e,L)):'')+(!h||h.n<p.sets?(h?`<p class="sm">Puis à ${fr(L)} kg</p>`:'')+plates(e,L):'')};
 let ST={};
 function seance(){
-  if(after){const d=after;$('#main').innerHTML=`<div class="card"><h2>Séance enregistrée</h2><p class="mut">Ton prochain ${DAYS[d]} :</p>${EX.filter(e=>e.day==d).map(e=>`<div class="log"><b>${e.name}</b><br>${goal(e,presc(e,replay(e,sessions(),adjs()).s))}</div>`).join('')}<button class="main" data-go="1">Voir la suite : ${DAYS[nextDay()]}</button></div>`;return}
+  if(after){const d=after;$('#main').innerHTML=hvHtml()+`<div class="card"><h2>Séance enregistrée</h2><p class="mut">Ton prochain ${DAYS[d]} :</p>${EX.filter(e=>e.day==d).map(e=>`<div class="log"><b>${e.name}</b><br>${goal(e,presc(e,replay(e,sessions(),adjs()).s))}</div>`).join('')}<button class="main" data-go="1">Voir la suite : ${DAYS[nextDay()]}</button></div>`;return}
   const L=dayEx(day),bf=before();ST={};
-  $('#main').innerHTML=(wait&&!sessions().length?'<div class="warn" id="wait"><b>Chargement de tes séances…</b> Attends quelques secondes avant de commencer.</div>':'')+alertHtml()+(!wait&&!edit&&!sessions().length&&!all.has('adj')?`<div class="card"><h3>Cycle déjà commencé ?</h3><p style="margin:6px 0">Indique où tu en es sur chaque exo, l’app repartira de là.</p><button class="main" data-pos="1">Indiquer où j’en suis</button></div>`:'')+L.map(e=>{
+  $('#main').innerHTML=(edit?'':hvHtml())+(wait&&!sessions().length?'<div class="warn" id="wait"><b>Chargement de tes séances…</b> Attends quelques secondes avant de commencer.</div>':'')+alertHtml()+(!wait&&!edit&&!sessions().length&&!all.has('adj')?`<div class="card"><h3>Cycle déjà commencé ?</h3><p style="margin:6px 0">Indique où tu en es sur chaque exo, l’app repartira de là.</p><button class="main" data-pos="1">Indiquer où j’en suis</button></div>`:'')+L.map(e=>{
     const{s,h}=replay(e,bf,adjs(),edit?edit.at:Infinity),p=presc(e,s,isLight()),g=draft.ex[e.id]||{},l=h.at(-1);ST[e.id]={s,p};
     return`<section class="card" data-ex="${e.id}"><h3>${e.name}</h3>
 <div class="goal"><span class="num">${goal(e,p)}</span><span class="mut">${e.t=='poly'?(isLight()?'':`S${s.w+1+s.x} · `)+`RPE visé ${fr(p.rpe)}`:p.rpe?'RPE 6 max':'RPE sous 9'}</span></div>
@@ -350,6 +350,61 @@ function live(card){const e=EX.find(x=>x.id==card.dataset.ex),{s}=ST[e.id],g=dra
   card.querySelectorAll('[data-rpe]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.rpe==g?.rpe));ask=false;saveDraft();head()}
 function read(card){const id=card.dataset.ex,g=draft.ex[id]||{rpe:null};
   g.load=num(card.querySelector('[data-load]').value)??ST[id].p.load;g.sets=[...card.querySelectorAll('[data-set]')].map(i=>Math.round(num(i.value)||0));const hv=ST[id].p.heavy;if(hv)g.h=hv.n;else delete g.h;draft.ex[id]=g;return g}
+/* Hevy */
+const HT={tirage:'6A6C31A5',dc:'79D0BB3A',rowinc:'914F3A96',butter:'9DCE2D64',latA:'422B08F1',pupitre:'1E9A6B8E',curlinc:'8BAB2735',hack:'1E42FD5F',presse:'C7973E0E',ext:'75A4F6C4',legA:'B8127AD1',mollets:'91237BDD',genoux:'98237BA2',dips:'10347BAC',rowass:'1DF4A847',dm:'7B8D84E8',triceps:'94B7239B',tripoulie:'21310F5F',oiseau:'D8281C62',sdt:'C6272009',sissy:'F5DEF1EB',legB:'B8127AD1',crunch:'EB43ADD4',molletsB:'91237BDD'};
+let hv={mcp:null,busy:'',msg:'',ask:false};
+const hvDay=t=>{const m=/(upper|lower).*\(\s*([ab])\s*\)/i.exec(String(t));return m?(m[1][0]+m[2]).toUpperCase():null};
+function hvHtml(){if(!hv.mcp)return'';const on=ls.get('hevy',0);
+  return`<section class="card"><h3>Hevy</h3><p class="sm mut" role="status" style="margin:6px 0 10px">${hv.busy||hv.msg||(on?'Fais ta séance dans Hevy, puis récupère-la ici.':'Relie Hevy pour ne noter tes séances qu’une seule fois.')}</p>
+${hv.ask?`<p class="sm" style="margin-bottom:10px">Tes 4 routines Upper/Lower dans Hevy vont prendre les charges et les reps de l’app. En Lower A, seul l’exo dont c’est le tour (presse ou hack squat) y sera. Les exos que tu as ajoutés restent.</p><div class="row"><button class="c" data-hv="yes" aria-pressed="true">Mettre à jour</button><button data-hv="no">Annuler</button></div>`:hv.busy?'':`<div class="row"><button data-hv="pull">${on?'Récupérer mes séances':'Relier Hevy'}</button>${on?'<button data-hv="push">Préparer mes routines</button>':''}</div>`}</section>`}
+const hvDraw=()=>{if(tab=='seance'&&!edit&&!document.activeElement?.matches('input'))render()};
+const hvErr=e=>({server_not_connected:'Hevy n’est pas connecté à ton compte Claude.',needs_reauth:'Hevy doit être reconnecté dans tes réglages Claude.',not_granted:'L’accès à Hevy a été refusé pour cette page.',selection_required:'Choisis quel compte Hevy utiliser, puis réessaie.'})[e?.code]||'Hevy ne répond pas pour le moment. Réessaie dans un instant.';
+async function hvCall(tool,input){const x=await hv.mcp.callTool('Hevy',tool,input);let p=x?.payload;if(p==null||typeof p=='string'){const t=typeof p=='string'?p:(x?.content||[]).filter(c=>c.type=='text').map(c=>c.text).join('');try{p=JSON.parse(t)}catch{p=null}}return p}
+/* une séance Hevy -> une séance de l'app */
+function hvConv(w){const day=hvDay(w.title);if(!day||!w.start_time)return null;const at=Date.parse(w.start_time);if(!isFinite(at))return null;
+  const D=new Date(at),date=[D.getFullYear(),D.getMonth()+1,D.getDate()].map(x=>String(x).padStart(2,'0')).join('-'),id='h-'+String(w.id).replace(/[^\w-]/g,'').slice(0,38);
+  const lt=/deload/i.test(w.title)||light&&at>=ls.get('lightAt',0),bf=sessions().filter(x=>x.id!=id&&(x.date<date||x.date==date&&x.at<at)),ex={};
+  for(const h of w.exercises||[]){const e=EX.find(e=>e.day==day&&HT[e.id]==h.exercise_template_id);if(!e||ex[e.id])continue;
+    const S=(h.sets||[]).filter(x=>x.type!='warmup'&&x.reps>0);if(!S.length)continue;
+    const W=S.map(x=>num(x.weight_kg)||0),rp=S.map(x=>x.rpe).filter(x=>x>0).at(-1)||null;
+    let load=W.slice().sort((a,b)=>W.filter(x=>x==a).length-W.filter(x=>x==b).length||W.lastIndexOf(a)-W.lastIndexOf(b)).at(-1),hN=0;
+    if(e.t=='micro'){const p=presc(e,replay(e,bf,adjs(),at).s),lo=Math.min(...W),hi=Math.max(...W);load=lo;
+      if(p.heavy&&Math.abs(hi-p.heavy.load)<.3&&(lo<hi-.3||p.heavy.n>=p.sets)){load=p.load;hN=W.filter(x=>x>=hi-.3).length}}
+    ex[e.id]={load:e.id=='genoux'?null:load,sets:S.map(x=>x.reps),rpe:rp,...(hN?{h:hN}:{})}}
+  return Object.keys(ex).length?clean({id,mod:Date.now(),at,date,day,light:lt,hu:String(w.updated_at||''),form:'',ex}):null}
+async function hvPull(click){
+  if(!hv.mcp||hv.busy)return;hv.busy='Lecture de Hevy…';hv.msg='';hvDraw();let n=0,up_=0;
+  try{const got=[];for(let pg=1;pg<=3;pg++){const p=await hvCall('get_user_workouts',{page:pg,pageSize:10});if(!p||!Array.isArray(p.workouts))throw{code:'shape'};got.push(...p.workouts);
+      const old=p.workouts.at(-1);if(pg>=(p.page_count||1)||!old||sessions().some(x=>x.at>=Date.parse(old.start_time)-6e4))break}
+    const first=Math.min(...sessions().map(x=>x.at),Date.now()-21*864e5);
+    for(const w of got.filter(w=>Date.parse(w.start_time)>=first-6e4).sort((a,b)=>Date.parse(a.start_time)-Date.parse(b.start_time))){const x=hvConv(w);if(!x)continue;const o=all.get(x.id);
+      if(o){if(o.del||!o.hu||o.hu>=x.hu)continue;put({...x,form:o.form||''});up_++;continue}
+      if(sessions().some(y=>y.day==x.day&&y.date==x.date))continue;put(x);n++}
+    ls.set('hevy',1);hv.msg=n||up_?[n?`${n} séance${n>1?'s':''} récupérée${n>1?'s':''}`:'',up_?`${up_} mise${up_>1?'s':''} à jour`:''].filter(Boolean).join(', ')+'. Tu peux préparer tes routines.':'Tout est déjà à jour.';
+  }catch(e){hv.msg=hvErr(e)}
+  hv.busy='';if((n||up_)&&!edit&&!Object.values(draft.ex).some(did)){after=null;day=nextDay();loadDraft()}hvDraw()}
+/* routine Hevy recalculée ; ce que l'app ne connaît pas est gardé tel quel */
+function hvRoutine(rt,d){
+  const ids=new Set(EX.filter(e=>e.day==d).map(e=>HT[e.id])),dr=draft;draft=empty();const sw=swap;swap=false;const L=EX.filter(e=>e.day==d&&!other(e));draft=dr;swap=sw;
+  const old=rt.exercises||[],oS=x=>({type:x.type,weight_kg:x.weight_kg??null,reps:x.reps??null,distance_meters:x.distance_meters??null,duration_seconds:x.duration_seconds??null,custom_metric:x.custom_metric??null,...(x.rep_range?{rep_range:x.rep_range}:{})});
+  const mk=e=>{const s=replay(e,sessions(),adjs()).s,p=presc(e,s,light),o=old.find(x=>x.exercise_template_id==HT[e.id]),w=k=>e.id=='genoux'?null:k,sets=[];
+    if(!light){const k=WARM[e.id];if(k==3)sets.push({type:'warmup',weight_kg:0,reps:p.reps});else for(const[l,n]of warmSets(e,p))sets.push({type:'warmup',weight_kg:l,reps:n})}
+    for(let i=0;i<p.sets;i++)sets.push({type:'normal',weight_kg:w(p.heavy&&i<p.heavy.n?p.heavy.load:p.load),reps:p.reps});
+    const mine=`App : ${goal(e,p)}, ${p.rpe?'RPE visé '+fr(p.rpe):'RPE sous 9'}. Note ton RPE sur la dernière série.`,nt=o?.notes&&!o.notes.startsWith('App :')?o.notes:mine;
+    return{exercise_template_id:HT[e.id],superset_id:o?.superset_id??null,rest_seconds:p.rest,notes:nt,sets}};
+  const out=[],left=[...L];
+  for(const o of old){if(!ids.has(o.exercise_template_id)){out.push({exercise_template_id:o.exercise_template_id,superset_id:o.superset_id??null,rest_seconds:o.rest_seconds??null,notes:o.notes??null,sets:(o.sets||[]).map(oS)});continue}
+    const i=left.findIndex(e=>HT[e.id]==o.exercise_template_id);if(i>=0)out.push(mk(left.splice(i,1)[0]));else if(ALT[EX.find(e=>e.day==d&&HT[e.id]==o.exercise_template_id)?.id]){const j=left.findIndex(e=>ALT[e.id]);if(j>=0)out.push(mk(left.splice(j,1)[0]))}}
+  left.forEach(e=>out.push(mk(e)));return{title:rt.title,exercises:out}}
+async function hvPush(){
+  if(!hv.mcp||hv.busy)return;hv.ask=false;hv.msg='';hv.busy='Mise à jour de tes routines…';hvDraw();const done=[],miss=[],fail=[];let er;
+  try{const p=await hv.mcp&&await hvCall('get_user_routines',{page:1,pageSize:10});if(!p||!Array.isArray(p.routines))throw{code:'shape'};
+    for(const d of order){const R_=p.routines.filter(x=>hvDay(x.title)==d&&!/deload/i.test(x.title));if(R_.length!=1){miss.push(DAYS[d]);continue}
+      try{await hvCall('update_hevy_routine',{routine_id:R_[0].id,routine:hvRoutine(R_[0],d)});done.push(DAYS[d])}catch(e){er=e;fail.push(DAYS[d]);if(e?.code!='tool_error')break}}
+    try{await hv.mcp.invalidate?.('Hevy','get_user_routines')}catch{}
+    hv.msg=(done.length?`Prêt dans Hevy : ${done.join(', ')}.`:'')+(miss.length?` Routine introuvable ou en double : ${miss.join(', ')}.`:'')+(fail.length?` Non mis à jour : ${fail.join(', ')}. ${hvErr(er)}`:'');
+  }catch(e){hv.msg=hvErr(e)}
+  hv.busy='';hvDraw()}
 let tEnd=0,tId,ac;
 function tick(){const l=Math.ceil((tEnd-Date.now())/1000),t=$('#timer');$('#tnum').textContent=l>0?`${Math.floor(l/60)}:${String(l%60).padStart(2,'0')}`:'C’est reparti !';
   if(l<=0&&!t.classList.contains('end')){t.classList.add('end');clearInterval(tId);try{navigator.vibrate?.([200,100,200]);for(const o of[0,.25,.5]){const s=ac.createOscillator(),v=ac.createGain();s.frequency.value=880;v.gain.value=.2;s.connect(v).connect(ac.destination);s.start(ac.currentTime+o);s.stop(ac.currentTime+o+.15)}}catch{}}}
@@ -360,21 +415,22 @@ function save(){
   if(!n){m.textContent='Note au moins un exercice avant d’enregistrer.';return}
   const no=EX.filter(e=>ex[e.id]&&!ex[e.id].rpe);
   if(no.length&&!isLight()&&!ask){ask=true;m.textContent='RPE manquant : '+no.map(e=>e.name).join(', ')+'. Sans RPE, l’exo ne progresse pas. Appuie encore pour enregistrer quand même.';return}
-  const now=Date.now(),x=clean({id:edit?.id||'s'+now.toString(36)+Math.random().toString(36).slice(2,6),mod:now,at:edit?.at||now,date:(edit&&draft.date)||today(),day,light:isLight(),...(edit?.imp?{imp:true}:{}),form:draft.form,ex});
+  const now=Date.now(),x=clean({id:edit?.id||'s'+now.toString(36)+Math.random().toString(36).slice(2,6),mod:now,at:edit?.at||now,date:(edit&&draft.date)||today(),day,light:isLight(),...(edit?.imp?{imp:true}:{}),...(edit?.hu?{hu:edit.hu}:{}),form:draft.form,ex});
   if(!put(x)&&!remote){all.delete(x.id);m.textContent='Impossible d’enregistrer sur cet appareil : le stockage du navigateur est bloqué.';return}
   ask=false;
   if(edit){edit=null;tab='histo';day=nextDay();loadDraft()}else{ls.set('draft.'+day,null);draft=empty();after=day}
   render();scrollTo(0,0)}
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('button');if(!b)return;const d=b.dataset,card=b.closest('[data-ex]');
-  if(d.back){goBack();scrollTo(0,0)}
+  if(d.hv){if(d.hv=='pull')hvPull(true);else if(d.hv=='push'){hv.ask=true;render()}else if(d.hv=='no'){hv.ask=false;render()}else hvPush()}
+  else if(d.back){goBack();scrollTo(0,0)}
   else if('swap'in d){delete draft.ex[card.dataset.ex];swap=!swap;saveDraft();const y=scrollY;render();scrollTo(0,y)}
   else if(d.pos){tab='pos';edit=null;after=null;render();scrollTo(0,0)}
   else if(b.id=='posok')posSave();
   else if(d.tab){tab=d.tab;del=null;if(edit||after){edit=null;after=null;day=nextDay();loadDraft()}render();scrollTo(0,0)}
   else if(d.day)go(d.day);
   else if(d.go){go(nextDay());scrollTo(0,0)}
-  else if(d.light){light=d.light=='1';ls.set('light',light);render();scrollTo(0,0)}
+  else if(d.light){light=d.light=='1';ls.set('light',light);ls.set('lightAt',Date.now());render();scrollTo(0,0)}
   else if(d.inc){const i=card.querySelector('[data-load]'),e=EX.find(x=>x.id==card.dataset.ex),v=num(i.value)||0,l=list(e);
     i.value=fr(d.inc>0?(e.kind=='bar'?up(e,v):l.find(x=>x>v+.05)??v):(e.kind=='bar'?down(e,v):l.filter(x=>x<v-.05).at(-1)??v));read(card);live(card)}
   else if('fill'in d){const p=ST[card.dataset.ex].p;card.querySelectorAll('[data-set]').forEach((i,k)=>{if(k<p.sets&&!i.value)i.value=p.reps});read(card);live(card)}
@@ -397,6 +453,7 @@ document.addEventListener('change',ev=>{if(ev.target.id=='bkf'){ev.target.files[
   else if('w'in ev.target.dataset){const c=ev.target.closest('[data-p]');if(c)posFill(c,at(EX.find(x=>x.id==c.dataset.p),+ev.target.value))}});
 const barRO=new ResizeObserver(()=>draft&&drawBar());barRO.observe($('#bar'));
 go(nextDay());
+(async()=>{try{if(!window.claude?.use)return;const m=await claude.use('mcp');if(!m)return;hv.mcp=m;hvDraw();if(ls.get('hevy',0)){for(let i=0;wait&&i<24;i++)await new Promise(f=>setTimeout(f,500));hvPull()}}catch{}})();
 (async()=>{try{
   if(!window.claude?.use)return;setTimeout(loaded,10000);
   const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);const id=await user?.id();if(!db||!id){loaded();return}
