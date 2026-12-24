@@ -33,7 +33,7 @@ main{padding-top:16px}
 .card h3{font-size:25px}
 .goal{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;margin:6px 0 12px}
 .goal .num{font-size:34px;color:var(--txt)}
-.warm{margin:-4px 0 12px}.plates{display:flex;align-items:center;gap:10px;margin:-4px 0 12px}.plates svg{flex:none}
+body.q section[data-ex]>*:not(h3):not(.goal):not(.rpe):not(.next):not(.alt){display:none}body.q section[data-ex]{padding:12px 14px}body.q .goal{margin:2px 0 8px}body.q .goal .num{font-size:24px}body.q .next{margin-top:8px;padding-top:8px}.warm{margin:-4px 0 12px}.plates{display:flex;align-items:center;gap:10px;margin:-4px 0 12px}.plates svg{flex:none}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 label,.lab{display:block;font-size:14px;color:var(--mut);margin:12px 0 5px}
 input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:46px;padding:0 10px;font-size:17px;width:100%}
@@ -296,14 +296,16 @@ const RPX=['butter','latA','pupitre','curlinc','triceps','tripoulie','oiseau'];
 const rpHtml=(e,p)=>RPX.includes(e.id)&&p.reps>=15&&!isLight()?`<p class="sm warm"><b>Rest-pause si besoin :</b> à partir de la 2e série, première pause après ${Math.floor(p.reps/2)+1} reps, 3 grandes respirations maximum, sans lâcher la charge.</p>`:'';
 const pl2=(e,L,p)=>{const h=p.heavy;return(h?`<p class="sm">Série${h.n>1?'s':''} à ${fr(up(e,L))} kg</p>`+plates(e,up(e,L)):'')+(!h||h.n<p.sets?(h?`<p class="sm">Puis à ${fr(L)} kg</p>`:'')+plates(e,L):'')};
 let ST={};
+const quick=()=>!edit&&!isLight()&&ls.get('quick',false);
+const qHtml=()=>edit||isLight()?'':`<div style="margin-bottom:14px"><button data-quick style="width:100%">${quick()?'Vue complète':'Vue rapide : séance faite dans Hevy'}</button>${quick()?'<p class="sm mut" style="margin-top:8px">Touche le RPE de chaque exo : les reps prévues se remplissent toutes seules. Si tu en as raté ou changé la charge, repasse en vue complète.</p>':''}</div>`;
 function seance(){
   if(after){const d=after;$('#main').innerHTML=hvHtml()+`<div class="card"><h2>Séance enregistrée</h2><p class="mut">Ton prochain ${DAYS[d]} :</p>${EX.filter(e=>e.day==d).map(e=>`<div class="log"><b>${e.name}</b><br>${goal(e,presc(e,replay(e,sessions(),adjs()).s))}</div>`).join('')}<button class="main" data-go="1">Voir la suite : ${DAYS[nextDay()]}</button></div>`;return}
-  const L=dayEx(day),bf=before();ST={};
-  $('#main').innerHTML=(edit?'':hvHtml())+(wait&&!sessions().length?'<div class="warn" id="wait"><b>Chargement de tes séances…</b> Attends quelques secondes avant de commencer.</div>':'')+alertHtml()+(!wait&&!edit&&!sessions().length&&!all.has('adj')?`<div class="card"><h3>Cycle déjà commencé ?</h3><p style="margin:6px 0">Indique où tu en es sur chaque exo, l’app repartira de là.</p><button class="main" data-pos="1">Indiquer où j’en suis</button></div>`:'')+L.map(e=>{
+  const L=dayEx(day),bf=before();ST={};document.body.classList.toggle('q',quick());
+  $('#main').innerHTML=(edit?'':hvHtml())+(wait&&!sessions().length?'<div class="warn" id="wait"><b>Chargement de tes séances…</b> Attends quelques secondes avant de commencer.</div>':'')+alertHtml()+(!wait&&!edit&&!sessions().length&&!all.has('adj')?`<div class="card"><h3>Cycle déjà commencé ?</h3><p style="margin:6px 0">Indique où tu en es sur chaque exo, l’app repartira de là.</p><button class="main" data-pos="1">Indiquer où j’en suis</button></div>`:'')+qHtml()+L.map(e=>{
     const{s,h}=replay(e,bf,adjs(),edit?edit.at:Infinity),p=presc(e,s,isLight()),g=draft.ex[e.id]||{},l=h.at(-1);ST[e.id]={s,p};
     return`<section class="card" data-ex="${e.id}"><h3>${e.name}</h3>
 <div class="goal"><span class="num">${goal(e,p)}</span><span class="mut">${e.t=='poly'?(isLight()?'':`S${s.w+1+s.x} · `)+`RPE visé ${fr(p.rpe)}`:p.rpe?'RPE 6 max':'RPE sous 9'}</span></div>
-${ALT[e.id]&&!edit?`<p class="mut sm" style="margin:-6px 0 12px">Une séance sur deux, en alternance. <button data-swap style="min-height:36px;margin-top:4px">Faire ${ALT[e.id]=='hack'?'le hack squat':'la presse'} à la place</button></p>`:''}${warm(e,p)}${rpHtml(e,p)}<div class="pl">${pl2(e,g.load??p.load,p)}</div>
+${ALT[e.id]&&!edit?`<p class="mut sm alt" style="margin:-6px 0 12px">Une séance sur deux, en alternance. <button data-swap style="min-height:36px;margin-top:4px">Faire ${ALT[e.id]=='hack'?'le hack squat':'la presse'} à la place</button></p>`:''}${warm(e,p)}${rpHtml(e,p)}<div class="pl">${pl2(e,g.load??p.load,p)}</div>
 ${l?`<p class="mut sm">Dernière fois : ${lg(e,l.g)}, ${l.g.sets.filter(Boolean).join('/')} reps${l.g.rpe?', RPE '+fr(l.g.rpe):''}</p>`:''}
 <label for="l-${e.id}">${e.kind=='pdc'?'Lest (kg)':p.heavy?'Charge de base (kg)':'Charge (kg)'}</label>
 <div class="step"><button data-inc="-1" aria-label="Moins lourd">−</button><input id="l-${e.id}" data-load inputmode="decimal" value="${fr(g.load??p.load)}"><button data-inc="1" aria-label="Plus lourd">+</button></div>
@@ -454,7 +456,8 @@ document.addEventListener('click',async ev=>{
     i.value=fr(d.inc>0?(e.kind=='bar'?up(e,v):l.find(x=>x>v+.05)??v):(e.kind=='bar'?down(e,v):l.filter(x=>x<v-.05).at(-1)??v));read(card);live(card)}
   else if('fill'in d){const p=ST[card.dataset.ex].p;card.querySelectorAll('[data-set]').forEach((i,k)=>{if(k<p.sets&&!i.value)i.value=p.reps});read(card);live(card)}
   else if(d.rest)timer(+d.rest);
-  else if(d.rpe){const g=read(card);g.rpe=g.rpe==d.rpe?null:+d.rpe;live(card)}
+  else if('quick'in d){ls.set('quick',!ls.get('quick',false));render()}
+  else if(d.rpe){const I=[...card.querySelectorAll('[data-set]')],P_=ST[card.dataset.ex].p;if(!isLight()&&I.every(i=>!i.value))I.forEach((i,k)=>{if(k<P_.sets)i.value=P_.reps});const g=read(card);g.rpe=g.rpe==d.rpe?null:+d.rpe;live(card)}
   else if(d.form){draft.form=draft.form==d.form?'':d.form;saveDraft();document.querySelectorAll('[data-form]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.form==draft.form))}
   else if(b.id=='save')save();
   else if(b.id=='cancel'){edit=null;tab='histo';day=nextDay();loadDraft();render()}
