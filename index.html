@@ -332,7 +332,7 @@ let del=null;
 function histo(){
   const S=sessions().reverse();
   $('#main').innerHTML=(S.length?S.map(x=>`<section class="card"><h3>${DAYS[x.day]}</h3><p class="mut">${dfr(x.date)}${x.light?' · légère':''}${x.form?' · '+{bien:'Bien',fatigue:'Fatigué',ko:'KO'}[x.form]:''}</p>${EX.filter(e=>x.ex[e.id]).map(e=>{const g=x.ex[e.id];return`<div class="log">${e.name}<br><span class="mut sm">${lg(e,g)} · ${g.sets.filter(Boolean).join('/')}${g.rpe?' · RPE '+fr(g.rpe):''}</span></div>`}).join('')}<div class="act"><button data-edit="${x.id}">Modifier</button><button data-del="${x.id}">${del==x.id?'Confirmer ?':'Supprimer'}</button></div></section>`).join(''):`<div class="card"><h3>Aucune séance</h3><p>Enregistre ta première séance et elle s’affichera ici.</p><button class="main" data-tab="seance">Commencer ${DAYS[nextDay()]}</button></div>`)+
-`<section class="card"><h3>Position dans le cycle</h3><p class="mut sm" style="margin-top:6px">Pour corriger la semaine, la charge ou les reps d’un exo.</p><button data-pos="1" style="width:100%;margin-top:10px">Régler où j’en suis</button></section><section class="card"><h3>Sauvegarde</h3><p class="mut sm" style="margin-top:6px">${saveState||(remote?'Tes séances sont enregistrées sur ton compte Claude et sur cet appareil.':'Tes séances sont enregistrées sur cet appareil seulement. Copie une sauvegarde de temps en temps.')}</p><div class="act"><button id="copy">Copier ma sauvegarde</button><button id="imp">Importer</button></div><label for="bkf">Ou choisis un fichier de sauvegarde</label><input type="file" id="bkf" accept=".json,application/json,text/plain" style="padding:9px"><label for="bk">Texte de sauvegarde</label><textarea id="bk" spellcheck="false" placeholder="Colle ici une sauvegarde, puis appuie sur Importer"></textarea><p id="bkm" class="sm" role="status">${bkMsg}</p></section>`;bkMsg=''}
+`<section class="card"><h3>Position dans le cycle</h3><p class="mut sm" style="margin-top:6px">Pour corriger la semaine, la charge ou les reps d’un exo.</p><button data-pos="1" style="width:100%;margin-top:10px">Régler où j’en suis</button></section><section class="card"><h3>Sauvegarde</h3><p class="mut sm" style="margin-top:6px">${saveState||(remote?'Tes séances sont enregistrées sur ton compte Claude et sur cet appareil.':'Tes séances sont enregistrées sur cet appareil seulement. Copie une sauvegarde de temps en temps.')}</p><div class="act"><button id="copy">Copier ma sauvegarde</button><button id="imp">Importer</button>${window.claude?'':'<button id="dl" style="grid-column:1/-1">Télécharger ma sauvegarde</button>'}</div><label for="bkf">Ou choisis un fichier de sauvegarde</label><input type="file" id="bkf" accept=".json,application/json,text/plain" style="padding:9px"><label for="bk">Texte de sauvegarde</label><textarea id="bk" spellcheck="false" placeholder="Colle ici une sauvegarde, puis appuie sur Importer"></textarea><p id="bkm" class="sm" role="status">${bkMsg}</p></section>`;bkMsg=''}
 function pos(){
   $('#main').innerHTML=`<section class="card"><h3>Remplissage rapide</h3><p class="mut sm" style="margin:6px 0">Choisis la semaine que tu dois faire maintenant : tout se remplit d’après le plan. Corrige ensuite les exos où tu en es ailleurs.</p><label for="wk">Prochaine semaine à faire</label><select id="wk"><option value="">Choisir</option>${Array.from({length:12},(_,i)=>`<option value="${i}">S${i+1}</option>`).join('')}</select></section>`+
   order.map(d=>`<section class="card"><h3>${DAYS[d]}</h3>${EX.filter(e=>e.day==d).map(e=>{const s=replay(e,sessions(),adjs()).s,p=presc(e,s),w=s.w,l=fr(p.load),q=s.r;
@@ -354,7 +354,7 @@ function read(card){const id=card.dataset.ex,g=draft.ex[id]||{rpe:null};
 const HT={tirage:'6A6C31A5',dc:'79D0BB3A',rowinc:'914F3A96',butter:'9DCE2D64',latA:'422B08F1',pupitre:'1E9A6B8E',curlinc:'8BAB2735',hack:'1E42FD5F',presse:'C7973E0E',ext:'75A4F6C4',legA:'B8127AD1',mollets:'91237BDD',genoux:'98237BA2',dips:'10347BAC',rowass:'1DF4A847',dm:'7B8D84E8',triceps:'94B7239B',tripoulie:'21310F5F',oiseau:'D8281C62',sdt:'C6272009',sissy:'F5DEF1EB',legB:'B8127AD1',crunch:'EB43ADD4',molletsB:'91237BDD'};
 let hv={mcp:null,busy:'',msg:'',ask:false};
 const hvDay=t=>{const m=/(upper|lower).*\(\s*([ab])\s*\)/i.exec(String(t));return m?(m[1][0]+m[2]).toUpperCase():null};
-function hvHtml(){if(!hv.mcp)return'';const on=ls.get('hevy',0);
+function hvHtml(){if(!hv.mcp)return window.claude?'':`<section class="card"><h3>Hevy</h3><p class="sm mut" role="status" style="margin:6px 0 10px">${hv.msg||'Fais ta séance dans Hevy, exporte tes données, puis choisis le fichier ici.'}</p><label for="hvf" style="margin-top:0">Fichier d’export Hevy (.csv)</label><input type="file" id="hvf" accept=".csv,text/csv,text/plain" style="padding:9px"><div class="act"><button data-hv="copy" style="grid-column:1/-1">Copier ma routine pour Claude</button></div></section>`;const on=ls.get('hevy',0);
   return`<section class="card"><h3>Hevy</h3><p class="sm mut" role="status" style="margin:6px 0 10px">${hv.busy||hv.msg||(on?'Fais ta séance dans Hevy, puis récupère-la ici.':'Relie Hevy pour ne noter tes séances qu’une seule fois.')}</p>
 ${hv.ask?`<p class="sm" style="margin-bottom:10px">Tes 4 routines Upper/Lower dans Hevy vont prendre les charges et les reps de l’app. En Lower A, seul l’exo dont c’est le tour (presse ou hack squat) y sera. Les exos que tu as ajoutés restent.</p><div class="row"><button class="c" data-hv="yes" aria-pressed="true">Mettre à jour</button><button data-hv="no">Annuler</button></div>`:hv.busy?'':`<div class="row"><button data-hv="pull">${on?'Récupérer mes séances':'Relier Hevy'}</button>${on?'<button data-hv="push">Préparer mes routines</button>':''}</div>`}</section>`}
 const hvDraw=()=>{if(tab=='seance'&&!edit&&!document.activeElement?.matches('input'))render()};
@@ -372,15 +372,33 @@ function hvConv(w){const day=hvDay(w.title);if(!day||!w.start_time)return null;c
       if(p.heavy&&Math.abs(hi-p.heavy.load)<.3&&(lo<hi-.3||p.heavy.n>=p.sets)){load=p.load;hN=W.filter(x=>x>=hi-.3).length}}
     ex[e.id]={load:e.id=='genoux'?null:load,sets:S.map(x=>x.reps),rpe:rp,...(hN?{h:hN}:{})}}
   return Object.keys(ex).length?clean({id,mod:Date.now(),at,date,day,light:lt,hu:String(w.updated_at||''),form:'',ex}):null}
+function hvIngest(got,first){let n=0,m=0;
+  for(const w of got.filter(w=>Date.parse(w.start_time)>=first-6e4).sort((a,b)=>Date.parse(a.start_time)-Date.parse(b.start_time))){const x=hvConv(w);if(!x)continue;const o=all.get(x.id);
+    if(o){if(o.del||!o.hu||(x.hu=='csv'?JSON.stringify(o.ex)==JSON.stringify(x.ex):o.hu>=x.hu))continue;put({...x,form:o.form||''});m++;continue}
+    if(sessions().some(y=>y.day==x.day&&y.date==x.date))continue;put(x);n++}
+  return[n,m]}
+const hvSaid=(n,m)=>n||m?[n?`${n} séance${n>1?'s':''} récupérée${n>1?'s':''}`:'',m?`${m} mise${m>1?'s':''} à jour`:''].filter(Boolean).join(', ')+'.':'Tout est déjà à jour.';
+/* export CSV de Hevy */
+const HN={'tirage poitrine (poulie)':'6A6C31A5','lat pulldown (cable)':'6A6C31A5','développé couché (barre)':'79D0BB3A','bench press (barbell)':'79D0BB3A','rowing incliné buste appuyé (haltère)':'914F3A96','chest supported incline row (dumbbell)':'914F3A96','butterfly (pec deck)':'9DCE2D64','élévation latérale (haltère)':'422B08F1','lateral raise (dumbbell)':'422B08F1','curl pupitre (machine)':'1E9A6B8E','preacher curl (machine)':'1E9A6B8E','curl incliné assis (haltère)':'8BAB2735','seated incline curl (dumbbell)':'8BAB2735','hack squat (machine)':'1E42FD5F','presse à cuisses':'C7973E0E','leg press (machine)':'C7973E0E','extension jambes (machine)':'75A4F6C4','leg extension (machine)':'75A4F6C4','leg curl allongé (machine)':'B8127AD1','lying leg curl (machine)':'B8127AD1','presse mollets (machine)':'91237BDD','calf press (machine)':'91237BDD','relevé de genoux barres parallèles':'98237BA2','knee raise parallel bars':'98237BA2','dips triceps (lesté)':'10347BAC','triceps dip (weighted)':'10347BAC','rowing assis (machine)':'1DF4A847','seated row (machine)':'1DF4A847','développé militaire (barre)':'7B8D84E8','overhead press (barbell)':'7B8D84E8','extension triceps corde':'94B7239B','triceps rope pushdown':'94B7239B','extension triceps (poulie)':'21310F5F','triceps extension (cable)':'21310F5F','oiseau (machine)':'D8281C62','rear delt reverse fly (machine)':'D8281C62','soulevé de terre (barre)':'C6272009','deadlift (barbell)':'C6272009','sissy squat (lesté)':'F5DEF1EB','sissy squat (weighted)':'F5DEF1EB','crunch (machine)':'EB43ADD4'};
+function csvRows(t){const R_=[];let r=[],c='',q=false;for(let i=0;i<t.length;i++){const h=t[i];if(q){if(h=='"'){if(t[i+1]=='"'){c+='"';i++}else q=false}else c+=h}else if(h=='"')q=true;else if(h==','){r.push(c);c=''}else if(h=='\n'){r.push(c.replace(/\r$/,''));R_.push(r);r=[];c=''}else c+=h}if(c||r.length){r.push(c);R_.push(r)}return R_}
+const MO=[/^jan/,/^f[eé][vb]/,/^mar/,/^a[vp]r/,/^ma[iy]/,/^(juin|jun)/,/^(juil|jul)/,/^(ao|aug)/,/^sep/,/^oct/,/^nov/,/^d[eé]c/];
+function csvDate(v){const m=/(\d{1,2})\s+([^\s.,\d]+)\.?\s+(\d{4}),?\s+(\d{1,2}):(\d{2})/.exec(String(v).replace(/[\u00a0\u202f]/g,' '));if(!m){const d=Date.parse(v);return isFinite(d)?new Date(d):null}const k=MO.findIndex(x=>x.test(m[2].toLowerCase()));return k<0?null:new Date(+m[3],k,+m[1],+m[4],+m[5])}
+function csvWorkouts(t){const R_=csvRows(t.replace(/^\ufeff/,'')),H=(R_[0]||[]).map(x=>x.trim()),c=k=>H.indexOf(k);if(c('exercise_title')<0||c('start_time')<0||c('reps')<0)return null;const lb=c('weight_kg')<0&&c('weight_lbs')>=0,kc=lb?c('weight_lbs'):c('weight_kg'),W=new Map();
+  for(const x of R_.slice(1)){if(x.length<H.length)continue;const d=csvDate(x[c('start_time')]);if(!d)continue;const k=+d;if(!W.has(k))W.set(k,{id:'csv'+Math.round(k/6e4),title:x[c('title')],start_time:d.toISOString(),updated_at:'csv',exercises:[]});
+    const w=W.get(k),tid=HN[x[c('exercise_title')].trim().toLowerCase().normalize('NFC')]||'?';let e=w.exercises.find(y=>y.exercise_template_id==tid);if(!e)w.exercises.push(e={exercise_template_id:tid,sets:[]});
+    const kgv=num(x[kc]);e.sets.push({type:x[c('set_type')],weight_kg:kgv==null?null:lb?R(kgv*.45359237):kgv,reps:num(x[c('reps')]),rpe:c('rpe')<0?null:num(x[c('rpe')])||null})}
+  return[...W.values()]}
+function hvCsv(t){const W=csvWorkouts(t);if(!W)return'Ce fichier n’est pas un export Hevy.';if(!sessions().length&&!all.has('adj'))return'Importe d’abord ta sauvegarde Cycle 3 (onglet Historique), puis ton export Hevy.';
+  const[n,m]=hvIngest(W,Math.max(...sessions().map(x=>x.at),0)-14*864e5);if((n||m)&&!Object.values(draft.ex).some(did)){after=null;edit=null;day=nextDay();loadDraft()}return hvSaid(n,m)}
+/* message prêt pour Claude (connecteur Hevy) */
+function hvText(){const l=sessions().at(-1),D=l?[l.day]:order;return`Avec le connecteur Hevy, mets à jour ${D.length>1?'mes routines existantes':'ma routine existante'} ${D.map(d=>DAYS[d].replace(/ (.)$/,' ($1)')).join(', ')} avec exactement ces exercices. Ne recalcule rien, garde le titre actuel, et garde tout exercice de la routine dont l’identifiant n’est pas dans la liste.\n`+(D.includes('LA')?'Exception : presse (C7973E0E) et hack squat (1E42FD5F) alternent, laisse seulement celui qui est dans la liste.\n':'')+D.map(d=>'\n'+DAYS[d]+'\n'+hvRoutine({title:'',exercises:[]},d).exercises.map(x=>{const e=EX.find(e=>e.day==d&&HT[e.id]==x.exercise_template_id);return`- ${e.name} (exercise_template_id ${x.exercise_template_id}), repos ${x.rest_seconds} s : `+x.sets.map(v=>(v.type=='warmup'?'échauffement ':'')+(v.weight_kg==null?'sans poids':v.weight_kg+' kg')+' × '+v.reps).join(' ; ')}).join('\n')).join('\n')}
 async function hvPull(click){
   if(!hv.mcp||hv.busy)return;hv.busy='Lecture de Hevy…';hv.msg='';hvDraw();let n=0,up_=0;
   try{const got=[];for(let pg=1;pg<=3;pg++){const p=await hvCall('get_user_workouts',{page:pg,pageSize:10});if(!p||!Array.isArray(p.workouts))throw{code:'shape'};got.push(...p.workouts);
       const old=p.workouts.at(-1);if(pg>=(p.page_count||1)||!old||sessions().some(x=>x.at>=Date.parse(old.start_time)-6e4))break}
     const first=Math.min(...sessions().map(x=>x.at),Date.now()-21*864e5);
-    for(const w of got.filter(w=>Date.parse(w.start_time)>=first-6e4).sort((a,b)=>Date.parse(a.start_time)-Date.parse(b.start_time))){const x=hvConv(w);if(!x)continue;const o=all.get(x.id);
-      if(o){if(o.del||!o.hu||o.hu>=x.hu)continue;put({...x,form:o.form||''});up_++;continue}
-      if(sessions().some(y=>y.day==x.day&&y.date==x.date))continue;put(x);n++}
-    ls.set('hevy',1);hv.msg=n||up_?[n?`${n} séance${n>1?'s':''} récupérée${n>1?'s':''}`:'',up_?`${up_} mise${up_>1?'s':''} à jour`:''].filter(Boolean).join(', ')+'. Tu peux préparer tes routines.':'Tout est déjà à jour.';
+    [n,up_]=hvIngest(got,first);
+    ls.set('hevy',1);hv.msg=hvSaid(n,up_)+(n||up_?' Tu peux préparer tes routines.':'');
   }catch(e){hv.msg=hvErr(e)}
   hv.busy='';if((n||up_)&&!edit&&!Object.values(draft.ex).some(did)){after=null;day=nextDay();loadDraft()}hvDraw()}
 /* routine Hevy recalculée ; ce que l'app ne connaît pas est gardé tel quel */
@@ -422,7 +440,8 @@ function save(){
   render();scrollTo(0,0)}
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('button');if(!b)return;const d=b.dataset,card=b.closest('[data-ex]');
-  if(d.hv){if(d.hv=='pull')hvPull(true);else if(d.hv=='push'){hv.ask=true;render()}else if(d.hv=='no'){hv.ask=false;render()}else hvPush()}
+  if(d.hv=='copy'){try{await navigator.clipboard.writeText(hvText());hv.msg='Copié. Colle-le dans Claude avec Hevy connecté, il mettra ta routine à jour.'}catch{hv.msg='La copie est bloquée par ton navigateur.'}hvDraw()}
+  else if(d.hv){if(d.hv=='pull')hvPull(true);else if(d.hv=='push'){hv.ask=true;render()}else if(d.hv=='no'){hv.ask=false;render()}else hvPush()}
   else if(d.back){goBack();scrollTo(0,0)}
   else if('swap'in d){delete draft.ex[card.dataset.ex];swap=!swap;saveDraft();const y=scrollY;render();scrollTo(0,y)}
   else if(d.pos){tab='pos';edit=null;after=null;render();scrollTo(0,0)}
@@ -444,15 +463,17 @@ document.addEventListener('click',async ev=>{
   else if(b.id=='tadd')timer(Math.max(0,(tEnd-Date.now())/1000)+30);
   else if(b.id=='tstop'){clearInterval(tId);$('#timer').hidden=true}
   else if(b.id=='copy'){const t=JSON.stringify([...all.values()]);$('#bk').value=t;try{await navigator.clipboard.writeText(t);$('#bkm').textContent='Copié. Colle-la dans une note pour la garder.'}catch{$('#bk').select();$('#bkm').textContent='Sélectionne le texte et copie-le.'}}
+  else if(b.id=='dl'){const u=URL.createObjectURL(new Blob([JSON.stringify([...all.values()])],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='Cycle3_sauvegarde_'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),5e3)}
   else if(b.id=='imp'){let a;try{a=JSON.parse($('#bk').value)}catch{}if(!Array.isArray(a)){$('#bkm').textContent='Ce texte n’est pas une sauvegarde valide. Colle-la en entier.';return}
     const ch=merge(a);if(ch)for(const x of all.values())push(x);bkMsg=ch?'Sauvegarde importée.':'Tout était déjà là.';day=nextDay();loadDraft();render()}});
 document.addEventListener('input',ev=>{const c=ev.target.closest('[data-ex]');if(c){read(c);live(c)}else if(ev.target.id=='date'&&ev.target.value)draft.date=ev.target.value});
-document.addEventListener('change',ev=>{if(ev.target.id=='bkf'){ev.target.files[0]?.text().then(t=>{$('#bk').value=t;$('#imp').click()})}
+document.addEventListener('change',ev=>{if(ev.target.id=='hvf'){ev.target.files[0]?.text().then(t=>{ev.target.blur();hv.msg=hvCsv(t);render()})}
+  else if(ev.target.id=='bkf'){ev.target.files[0]?.text().then(t=>{$('#bk').value=t;$('#imp').click()})}
   else if(ev.target.id=='pick'){exo=ev.target.value;render()}
   else if(ev.target.id=='wk'&&ev.target.value!=='')document.querySelectorAll('[data-p]').forEach(c=>posFill(c,at(EX.find(x=>x.id==c.dataset.p),+ev.target.value)));
   else if('w'in ev.target.dataset){const c=ev.target.closest('[data-p]');if(c)posFill(c,at(EX.find(x=>x.id==c.dataset.p),+ev.target.value))}});
 const barRO=new ResizeObserver(()=>draft&&drawBar());barRO.observe($('#bar'));
-go(nextDay());
+go(nextDay());if(!window.claude)navigator.storage?.persist?.().catch(()=>{});
 (async()=>{try{if(!window.claude?.use)return;const m=await claude.use('mcp');if(!m)return;hv.mcp=m;hvDraw();if(ls.get('hevy',0)){for(let i=0;wait&&i<24;i++)await new Promise(f=>setTimeout(f,500));hvPull()}}catch{}})();
 (async()=>{try{
   if(!window.claude?.use)return;setTimeout(loaded,10000);
